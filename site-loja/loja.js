@@ -1,0 +1,462 @@
+/* ============================================================
+   LOJA (o que o cliente vê) - ÍNDICE DESTE ARQUIVO
+   1. Conexão e ajudantes   2. Dados e carrinho   3. Produtos (peças/cartão)
+   4. Tela de entrada       5. Botão voltar       6. Pedido no WhatsApp (checkout)
+   7. Som e animação        8. Carrinho           9. Telas do site (home, categoria,
+   produto, carrinho, ofertas, sobre, contato)    10. Menu, rodapé e atualização da tela
+   11. Inicialização
+   Dica: use Ctrl+F e procure pelo número ou nome da seção.
+   ============================================================ */
+
+/* ============================================================
+   1. CONEXÃO COM O BANCO E FUNÇÕES AJUDANTES ($, brl = preço em R$, h = cria elementos)
+   ============================================================ */
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = (s) => document.querySelector(s);
+const brl = (n) => "R$ " + Number(n).toFixed(2).replace(".", ",");
+function h(t, a = {}, ...k) {
+  const e = document.createElement(t);
+  for (const [x, v] of Object.entries(a)) {
+    if (x.startsWith("on")) e.addEventListener(x.slice(2), v);
+    else e.setAttribute(x, v);
+  }
+  e.append(...k.flat().filter((c) => c != null && c !== false));
+  return e;
+}
+/* ============================================================
+   2. DADOS DA LOJA E CARRINHO (HOME_N = quantos produtos aparecem por categoria no início)
+   ============================================================ */
+const HOME_N = 6; // quantos produtos de cada categoria aparecem no início
+let cats = [], prods = [], cfg = {}, cart = [], ready = false;
+try { cart = JSON.parse(localStorage.getItem("lojacart") || "[]"); } catch (e) {}
+const save = () => {
+  try { localStorage.setItem("lojacart", JSON.stringify(cart)); } catch (e) {}
+  $("#cnt").textContent = cart.reduce((s, i) => s + i.qty, 0);
+};
+/* ============================================================
+   3. PRODUTOS: peças/tamanhos e cartão do produto (card, grid)
+   ============================================================ */
+const partsOf = (p) => (Array.isArray(p.parts) && p.parts.length ? p.parts : (p.sizes && p.sizes.length ? [{ name: "", sizes: p.sizes }] : []));
+const picksOf = (i) => i.picks || (i.size ? [{ part: "", size: i.size }] : []);
+const picksTxt = (i) => picksOf(i).map((k) => (k.part ? k.part + ": " : "") + k.size).join(" | ");
+const chips = (p) => { const ps = partsOf(p); return ps.length > 1 ? ps.map((x) => x.name) : (ps[0] ? ps[0].sizes : []); };
+const card = (p) => h("a", { class: "cd", href: "#p=" + p.id },
+  h("div", { class: "im" }, p.image_urls[0] ? h("img", { src: p.image_urls[0], alt: p.name, loading: "lazy" }) : "Sem foto"),
+  h("div", { class: "in" }, h("p", {}, p.name), p.old_price ? h("s", {}, brl(p.old_price)) : null, h("strong", {}, brl(p.price)),
+    h("div", { class: "sz" }, chips(p).map((s) => h("span", {}, s)))));
+/* Cartão "Ver mais" (aparece no fim da fila quando a categoria tem mais produtos que HOME_N) */
+const maisCard = (href) => h("a", { class: "cd mais", href }, h("div", { class: "mi", "aria-hidden": "true" }, "\u203A"), h("strong", {}, "Ver mais"));
+const grid = (list, wrap, more) => h("div", { class: "gr" + (wrap ? " wrap" : "") }, list.map((p) => card(p)), more || null);
+/* Nome da loja em duas linhas (ex.: "Sua Marca" vira SUA / MARCA), sempre vindo das Configurações */
+const brandNode = (cls, style) => {
+  const parts = String(cfg.store_name || "").trim().split(/\s+/), first = parts.shift() || "";
+  return h("div", { class: cls, style: style || "" }, h("b", {}, first), parts.length ? h("i", {}, parts.join(" ").toUpperCase()) : null);
+};
+/* ============================================================
+   4. TELA DE ENTRADA (logo animada ao abrir o site)
+   ============================================================ */
+/* A animação em si é iniciada no index.html (script logo abaixo de #intro) para começar na hora.
+   Aqui só guardamos, para o próximo acesso, a logo da entrada que o dev enviou pela aba Dev (pasta "intro" das fotos). */
+const intro = window.LojaIntro || { close() {}, finish() {} };
+(async function guardaLogoEntrada() {
+  try {
+    const r = await db.storage.from("product-images").list("intro", { limit: 100, sortBy: { column: "created_at", order: "desc" } });
+    const f = r && r.data && r.data.find((x) => /\.(png|jpe?g|webp)$/i.test(x.name || ""));
+    if (f) localStorage.setItem("lojaintrourl", db.storage.from("product-images").getPublicUrl("intro/" + f.name).data.publicUrl);
+    else localStorage.removeItem("lojaintrourl");
+  } catch (e) {}
+})();
+/* ============================================================
+   5. BOTÃO VOLTAR
+   ============================================================ */
+const stack = [location.hash];
+const back = () => {
+  const b = h("button", { type: "button", class: "bk", "aria-label": "Voltar", onclick: () => { somClique(); if (stack.length > 1) history.back(); else location.hash = ""; } });
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 5l-7 7 7 7"/></svg><span>Voltar</span>';
+  return h("div", { style: "text-align:left" }, b);
+};
+
+/* ============================================================
+   6. PEDIDO NO WHATSAPP: textos da mensagem (buildMsg, buildShort) e envio (checkout)
+   ============================================================ */
+/* Emojis montados por código (o arquivo fica só com texto simples, sem risco de quebrar na hospedagem) */
+const EM = { bag: "\u{1F6CD}\uFE0F", tag: "\u{1F516}", user: "\u{1F464}", clock: "\u{1F552}", box: "\u{1F4E6}", money: "\u{1F4B0}", ok: "\u2705", heart: "\u{1F5A4}" };
+const fx = (s) => [...s].map((ch) => { const c = ch.charCodeAt(0); return c >= 65 && c <= 90 ? String.fromCodePoint(0x1D400 + c - 65) : c >= 97 && c <= 122 ? String.fromCodePoint(0x1D41A + c - 97) : c >= 48 && c <= 57 ? String.fromCodePoint(0x1D7CE + c - 48) : ch; }).join("");
+const clean = (s) => String(s).replace(/[*_~`]/g, "").trim();
+function orderCode() {
+  const pre = ((cfg.store_name || "PED").trim().split(/\s+/)[0].replace(/[^A-Za-z0-9]/g, "").slice(0, 4) || "PED").toUpperCase();
+  const d = new Date(), dm = String(d.getDate()).padStart(2, "0") + String(d.getMonth() + 1).padStart(2, "0");
+  const al = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = new Uint32Array(4);
+  crypto.getRandomValues(r);
+  return pre + "-" + dm + "-" + [...r].map((x) => al[x % al.length]).join("");
+}
+function buildMsg(items, name, code) {
+  const loja = clean(cfg.store_name || "Loja").toUpperCase(), d = new Date();
+  let tot = 0;
+  let t = "" + EM.bag + " *" + fx("NOVO PEDIDO") + "* — *" + loja + "*\n" + fx("Pedido") + " nº *" + code + "*\n" + fx("Data") + ": " + d.toLocaleDateString("pt-BR") + " às " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + "\n" + fx("Cliente") + ": *" + clean(name) + "*\n" + "\u2501".repeat(18) + "\n";
+  items.forEach((i, ix) => {
+    const sub = i.price * i.qty;
+    tot += sub;
+    t += "\n*" + (ix + 1) + ") " + clean(i.name) + "*\n";
+    picksOf(i).forEach((k) => { t += "• " + clean(k.part || "Tamanho") + ": " + clean(k.size) + "\n"; });
+    t += "Qtd: " + i.qty + "  •  " + brl(sub) + "\n";
+  });
+  t += "\n" + "\u2501".repeat(18) + "\n*" + fx("TOTAL") + ": " + brl(tot) + "*\n\n" + EM.ok + " Pedido enviado com sucesso! Aguarde, nossa equipe irá conferir e separar seus produtos. Em seguida, um vendedor dará continuidade ao atendimento.\n\n" + EM.heart + " *" + loja + "*";
+  return t;
+}
+function buildShort(items, name, code) {
+  const loja = clean(cfg.store_name || "Loja").toUpperCase(), d = new Date();
+  const pecas = items.reduce((s, i) => s + i.qty * Math.max(1, picksOf(i).length), 0);
+  const tot = items.reduce((s, i) => s + i.price * i.qty, 0);
+  return "" + EM.bag + " *" + fx("NOVO PEDIDO") + "*\n" + EM.tag + " " + "Pedido nº *" + code + "*\n" + EM.user + " *" + clean(name) + "*\n" + EM.clock + " " + d.toLocaleDateString("pt-BR") + " às " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + "\n" + EM.box + " " + pecas + (pecas === 1 ? " peça" : " peças") + "  •  " + EM.money + " *" + brl(tot) + "*\n\n" + EM.ok + " Pedido enviado com sucesso! Aguarde, nossa equipe irá conferir e separar seus produtos. Em seguida, um vendedor dará continuidade ao atendimento.\n\n" + EM.heart + " *" + loja + "*";
+}
+const savedName = () => { try { return localStorage.getItem("lojaname") || ""; } catch (e) { return ""; } };
+const askName = () => dlg({ title: "Seu nome", text: "Para enviar o pedido, informe seu nome.", input: { label: "Seu nome", value: savedName() }, ok: "Enviar pedido" });
+async function checkout(items, name, fromCart) {
+  name = (name || "").trim().slice(0, 80);
+  const n = (cfg.whatsapp || "").replace(/\D/g, "");
+  if (!name) { notice("Informe seu nome", "Digite seu nome para enviar o pedido."); return; }
+  if (!n) { notice("WhatsApp não configurado", "O WhatsApp da loja ainda não foi configurado. Avise o responsável pela loja."); return; }
+  try { localStorage.setItem("lojaname", name); } catch (e) {}
+  const w = window.open("", "_blank");
+  const rows = items.map((i) => ({ name: i.name, price: i.price, qty: i.qty, img: i.img || "", picks: picksOf(i) }));
+  const total = items.reduce((s, i) => s + i.price * i.qty, 0);
+  let code = orderCode(), saved = false;
+  try {
+    for (let t = 0; t < 3 && !saved; t++) {
+      const r = await Promise.race([db.from("orders").insert({ code, customer_name: name, items: rows, total, status: "novo" }), new Promise((res) => setTimeout(() => res({ error: { code: "timeout" } }), 6000))]);
+      if (!r.error) saved = true; else if (r.error.code === "23505") code = orderCode(); else break;
+    }
+  } catch (e) {}
+  const url = "https://wa.me/" + n + "?text=" + encodeURIComponent((saved ? buildShort : buildMsg)(items, name, code));
+  if (w) w.location.href = url; else location.href = url;
+  if (fromCart) { cart = []; save(); render(); }
+  notice("Pedido enviado", "Seu pedido nº " + code + (saved ? " foi registrado." : " foi preparado.") + " Conclua o envio na conversa do WhatsApp.");
+}
+/* ============================================================
+   7. SOM E ANIMAÇÃO DO CARRINHO (plop/fly = colocar; somMais/somMenos/somLixeira = mudar quantidade e remover; somClique = navegação e botão Voltar; somCarrinho = ícone do carrinho; o ícone do dono usa o clique normal (somClique); somErro = dado errado)
+   ============================================================ */
+/* Som e animação do carrinho (o áudio é liberado no primeiro toque, exigência do celular) */
+let ac = null;
+function audioOn() {
+  try {
+    const A = window.AudioContext || window.webkitAudioContext;
+    if (!A) return null;
+    if (!ac) ac = new A();
+    if (ac.state === "suspended") ac.resume();
+    return ac;
+  } catch (e) { return null; }
+}
+["pointerdown", "touchend", "click", "keydown"].forEach((ev) => document.addEventListener(ev, audioOn, { passive: true }));
+function plop() {
+  const c = audioOn(); if (!c) return;
+  try {
+    const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.12);
+    o.connect(g); g.connect(c.destination);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    o.start(t); o.stop(t + 0.22);
+  } catch (e) {}
+}
+function fly(from) {
+  const cartBtn = $("#cnt") && $("#cnt").parentElement;
+  const bump = () => { if (cartBtn && cartBtn.animate) cartBtn.animate([{ transform: "scale(1)" }, { transform: "scale(1.35)" }, { transform: "scale(1)" }], { duration: 350 }); };
+  plop();
+  try {
+    if (!from || !cartBtn || !from.getBoundingClientRect || !window.matchMedia || matchMedia("(prefers-reduced-motion: reduce)").matches) { bump(); return; }
+    const a = from.getBoundingClientRect(), b = cartBtn.getBoundingClientRect();
+    const x0 = a.left + a.width / 2 - 11, y0 = a.top + a.height / 2 - 11, dx = b.left + b.width / 2 - 11 - x0, dy = b.top + b.height / 2 - 11 - y0;
+    const ball = h("div", { "aria-hidden": "true", style: "position:fixed;left:" + x0 + "px;top:" + y0 + "px;width:22px;height:22px;border-radius:50%;background:#25d366;box-shadow:0 2px 8px rgba(0,0,0,.35);z-index:9999;pointer-events:none" });
+    document.body.append(ball);
+    if (!ball.animate) { ball.remove(); bump(); return; }
+    const an = ball.animate([
+      { transform: "translate(0,0) scale(1)", opacity: 1 },
+      { transform: "translate(" + dx * 0.5 + "px," + (dy * 0.5 - 90) + "px) scale(1.15)", opacity: 1, offset: 0.5 },
+      { transform: "translate(" + dx + "px," + dy + "px) scale(.3)", opacity: 0.9 }
+    ], { duration: 750, easing: "ease-in-out" });
+    an.onfinish = () => { ball.remove(); bump(); };
+  } catch (e) { bump(); }
+}
+/* Sons do carrinho: tom() faz um bipe que sobe ou desce; up/down/lixeira usam ele */
+function tom(c, t0, f1, f2, dur, tipo, vol) {
+  const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + t0;
+  o.type = tipo; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  o.connect(g); g.connect(c.destination);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function somMais() { const c = audioOn(); if (c) try { tom(c, 0, 600, 900, 0.1, "sine", 0.22); } catch (e) {} }
+function somMenos() { const c = audioOn(); if (c) try { tom(c, 0, 600, 380, 0.1, "sine", 0.22); } catch (e) {} }
+function somLixeira() {
+  const c = audioOn(); if (!c) return;
+  try { tom(c, 0, 420, 140, 0.22, "triangle", 0.28); tom(c, 0.12, 260, 90, 0.2, "triangle", 0.2); } catch (e) {}
+}
+
+/* Som de clique na navegação: menu do topo (inclui itens que o dono criar), categorias, "Ver todos", cartões de produto,
+   tamanhos, botões do WhatsApp, botões de contato, links do rodapé e botões das janelas de aviso.
+   Para tirar o som, apague este bloco; para mudar o volume, mexa no 0.12 */
+function somClique() { const c = audioOn(); if (c) try { tom(c, 0, 700, 520, 0.06, "sine", 0.12); } catch (e) {} }
+document.addEventListener("click", (e) => {
+  if ((e.composedPath ? e.composedPath() : []).some((n) => n.matches && n.matches("#nav a, #nav button, #mn, #theme, a.cd, a.vt, .szb, .gw, a.cbtn, .ft a, .dbtn button"))) somClique();
+}, { passive: true });
+
+/* Sons do ícone do carrinho (próprio) e do ícone do dono (clique normal). O botão Voltar também usa o clique normal (somClique). */
+function somCarrinho() { const c = audioOn(); if (c) try { tom(c, 0, 1000, 1000, 0.12, "sine", 0.2); tom(c, 0.09, 1500, 1500, 0.2, "sine", 0.2); } catch (e) {} }
+document.addEventListener("click", (e) => {
+  const t = e.target.closest ? e.target : null; if (!t) return;
+  if (t.closest('a[href="#carrinho"]')) { somCarrinho(); return; }
+  const dono = t.closest('a[href="admin.html"]');
+  if (dono) {
+    somClique();
+    /* espera o som tocar antes de abrir o painel (clique normal; ctrl/botão do meio abrem sem espera) */
+    if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) { e.preventDefault(); setTimeout(() => { location.href = "admin.html"; }, 150); }
+  }
+});
+
+/* Som de erro (dado errado ou faltando): dois tons graves descendo */
+function somErro() { const c = audioOn(); if (c) try { tom(c, 0, 230, 170, 0.12, "square", 0.1); tom(c, 0.14, 200, 130, 0.18, "square", 0.1); } catch (e) {} }
+
+/* ============================================================
+   8. CARRINHO: adicionar item (add) e mudar quantidade (chg)
+   ============================================================ */
+function add(it) {
+  const k = JSON.stringify(it.picks);
+  const f = cart.find((c) => c.id === it.id && JSON.stringify(picksOf(c)) === k);
+  if (f) f.qty += 1; else cart.push(it);
+  save();
+}
+const chg = (ix, d) => {
+  cart[ix].qty += d;
+  if (cart[ix].qty < 1) { cart.splice(ix, 1); somLixeira(); } else if (d > 0) somMais(); else somMenos();
+  save(); render();
+};
+
+/* ============================================================
+   9. TELAS DO SITE: viewHome, viewCat, viewProd (botões do produto), viewCart, viewOfertas, viewSobre, viewContato
+   ============================================================ */
+function viewHome(m) {
+  m.append(cfg.banner_url ? h("img", { class: "bn", src: cfg.banner_url, alt: cfg.store_name || "Banner" })
+    : h("div", { class: "ban" }, h("b", {}, (cfg.store_name || "").trim().split(/\s+/)[0] || ""), h("span", {}, (cfg.store_name || "").trim().split(/\s+/).slice(1).join(" ").toUpperCase())));
+  const q = h("input", { type: "text", class: "sr", placeholder: "Buscar produtos...", "aria-label": "Buscar produtos" });
+  const res = h("div", {});
+  const list = () => {
+    const t = q.value.trim().toLowerCase();
+    res.textContent = "";
+    if (t) {
+      const f = prods.filter((p) => p.name.toLowerCase().includes(t));
+      res.append(h("p", { class: "sub" }, f.length + " produto(s) encontrado(s)"), grid(f, true));
+      return;
+    }
+    cats.forEach((c) => {
+      const all = prods.filter((p) => p.category_id === c.id), ps = all.slice(0, HOME_N);
+      if (!ps.length) return;
+      res.append(h("div", { class: "sh" }, h("h2", {}, c.name), h("a", { class: "vt", href: "#cat=" + c.id }, "Ver todos ›")), grid(ps, false, all.length > HOME_N ? maisCard("#cat=" + c.id) : null));
+    });
+    if (!res.children.length) res.append(h("p", { class: "sub" }, "Nenhum produto cadastrado ainda."));
+  };
+  q.addEventListener("input", list);
+  list();
+  m.append(h("div", { class: "ct" }, h("div", { class: "srw" }, h("div", { class: "sbx" }, h("span", { class: "si", "aria-hidden": "true" }), q), h("div", { class: "ch" }, cats.map((c) => h("a", { class: "vt", href: "#cat=" + c.id }, c.name)))), res));
+}
+function viewCat(m, id) {
+  const c = cats.find((x) => x.id === id), ps = prods.filter((p) => p.category_id === id);
+  m.append(h("div", { class: "ct" }, back(), h("h1", { style: "text-align:center;text-transform:uppercase" }, c ? c.name : "Categoria"),
+    h("p", { class: "sub", style: "text-align:center" }, ps.length + " produto(s) encontrado(s)"), grid(ps, true)));
+}
+function viewProd(m, id) {
+  const p = prods.find((x) => x.id === id);
+  if (!p) { m.append(h("div", { class: "ct" }, back(), h("p", { class: "sub" }, "Produto não encontrado."))); return; }
+  const ps = partsOf(p), sel = ps.map((x) => (x.sizes.length === 1 ? x.sizes[0] : ""));
+  const warn = h("div", { class: "msg err", role: "alert" });
+  const groups = ps.map((x, gi) => {
+    const bs = x.sizes.map((s) => h("button", { type: "button", class: "szb" + (s === sel[gi] ? " on" : ""), "aria-pressed": s === sel[gi] ? "true" : "false",
+      onclick: () => { sel[gi] = s; bs.forEach((b) => { const on = b.textContent === s; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); }); } }, s));
+    return h("div", { class: "grp" }, x.name ? h("div", { class: "gl" }, "Tamanho — " + x.name) : null, h("div", { class: "sz" }, bs));
+  });
+  const ok = () => {
+    const miss = ps.filter((x, gi) => x.sizes.length && !sel[gi]).map((x) => x.name).filter(Boolean);
+    if (ps.some((x, gi) => x.sizes.length && !sel[gi])) { warn.textContent = "Escolha o tamanho" + (miss.length ? " de: " + miss.join(", ") : "") + "."; somErro(); return false; }
+    warn.textContent = ""; return true;
+  };
+  const item = () => ({ id: p.id, name: p.name, price: p.price, qty: 1, img: p.image_urls[0] || "", picks: ps.map((x, gi) => ({ part: x.name, size: sel[gi] })).filter((k) => k.size) });
+  m.append(h("div", { class: "pv" }, back(), p.image_urls[0] ? h("img", { src: p.image_urls[0], alt: p.name }) : null,
+    h("h1", {}, p.name), p.old_price ? h("s", {}, brl(p.old_price)) : null, h("h2", { style: "margin:4px 0 16px" }, brl(p.price)),
+    groups, warn,
+    h("button", { class: "btn full", type: "button", onclick: (e) => { if (ok()) { add(item()); fly(e.currentTarget); } } }, "Colocar no carrinho"),
+    h("button", { class: "btn sec full", type: "button", onclick: () => { if (ok()) { add(item()); somCarrinho(); location.hash = "carrinho"; } } }, "Comprar"),
+    h("button", { class: "gw", type: "button", onclick: () => { if (ok()) askName().then((nm) => { if (nm && nm.trim()) checkout([item()], nm, false); }); } }, "Finalizar no WhatsApp"),
+    h("h3", {}, "Descrição do produto"), h("p", { class: "sub" }, p.description || "Sem descrição disponível.")));
+}
+function viewCart(m) {
+  const box = h("div", { class: "ct cart" }, back(), h("h1", { style: "text-align:center" }, "Carrinho de Compras"));
+  if (!cart.length) {
+    box.append(h("p", { class: "sub", style: "text-align:center" }, "Seu carrinho está vazio."), h("div", { style: "text-align:center" }, h("a", { class: "vt", href: "#" }, "Ir às compras")));
+    m.append(box); return;
+  }
+  cart.forEach((i, ix) => box.append(h("div", { class: "row" },
+    h("div", { class: "l" }, i.img ? h("img", { class: "th", src: i.img, alt: "" }) : null, h("div", {}, h("b", {}, i.name), h("div", { class: "sub", style: "margin:0" }, picksTxt(i)))),
+    h("div", { class: "r" }, h("b", {}, brl(i.price)),
+      h("button", { class: "btn sec", type: "button", "aria-label": "Diminuir", onclick: () => chg(ix, -1) }, "−"), h("span", {}, i.qty),
+      h("button", { class: "btn sec", type: "button", "aria-label": "Aumentar", onclick: () => chg(ix, 1) }, "+"),
+      h("button", { class: "btn sec del", type: "button", onclick: () => chg(ix, -999) }, "Remover")))));
+  const tot = cart.reduce((s, i) => s + i.price * i.qty, 0);
+  const nm = h("input", { type: "text", id: "nm", maxlength: "80", placeholder: "Digite seu nome", "aria-label": "Seu nome" });
+  nm.value = savedName();
+  const warnN = h("div", { class: "msg err", role: "alert" });
+  box.append(h("div", { class: "tot" }, h("div", { style: "display:flex;justify-content:space-between;font-size:24px;font-weight:700;margin-bottom:16px" }, h("span", {}, "Total:"), h("span", {}, brl(tot))),
+    h("label", { for: "nm", style: "margin-top:0" }, "Seu nome (obrigatório)"), nm, warnN,
+    h("button", { class: "gw", type: "button", style: "margin:0", onclick: () => { if (!nm.value.trim()) { warnN.textContent = "Digite seu nome para enviar o pedido."; somErro(); nm.focus(); return; } warnN.textContent = ""; checkout(cart, nm.value, true); } }, "Finalizar compra pelo WhatsApp")));
+  m.append(box);
+}
+const page = (title, ...kids) => h("div", { class: "ct" }, back(), h("h1", { style: "text-align:center" }, title), ...kids);
+function viewOfertas(m) {
+  const promo = new Set(cats.filter((c) => c.is_promo).map((c) => c.id));
+  const ps = prods.filter((p) => (p.old_price && p.old_price > p.price) || promo.has(p.category_id));
+  m.append(page("Ofertas", h("p", { class: "sub", style: "text-align:center" }, ps.length + " produto(s) em oferta"),
+    ps.length ? grid(ps, true) : h("p", { class: "sub", style: "text-align:center" }, "No momento não há ofertas. Volte em breve!")));
+}
+function viewSobre(m) {
+  const paras = (cfg.about_text || "").split(/\n+/).map((s) => s.trim()).filter(Boolean);
+  m.append(page("Sobre", h("div", { class: "txt" }, paras.length ? paras.map((t) => h("p", {}, t)) : h("p", {}, "Em breve vamos contar mais sobre a nossa loja."))));
+}
+function viewContato(m) {
+  const n = (cfg.whatsapp || "").replace(/\D/g, "");
+  const ig = (cfg.instagram || "").trim().replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/^@/, "").replace(/\/$/, "");
+  const ICO = {
+    wa: '<path d="M20 12a8 8 0 0 1-11.7 7L4 20l1.1-4.2A8 8 0 1 1 20 12z"/><path d="M9.5 9c0 3 2.5 5.500 5.500 5.500l1-1.300-2-1-.8.800c-.8-.4-1.500-1.100-1.900-1.900l.8-.8-1-2z"/>',
+    ig: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8"/>',
+    pin: '<path d="M12 21s7-6.200 7-11a7 7 0 1 0-14 0c0 4.800 7 11 7 11z"/><circle cx="12" cy="10" r="2.500"/>',
+  };
+  const cb = (cls, ic, title, sub, href) => {
+    const a = h("a", { class: "cbtn " + cls, href, target: "_blank", rel: "noopener" });
+    a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[ic] + "</svg>";
+    a.append(h("span", { class: "cl" }, h("b", {}, title), sub ? h("small", {}, sub) : null));
+    return a;
+  };
+  const btns = [
+    n ? cb("wa", "wa", "Falar no WhatsApp", "", "https://wa.me/" + n + "?text=" + encodeURIComponent("Olá! Vim pelo site e gostaria de atendimento.")) : null,
+    ig ? cb("ig", "ig", "Instagram", "", "https://instagram.com/" + ig) : null,
+    cfg.address ? cb("mp", "pin", "Como chegar", "", "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(cfg.address)) : null,
+  ].filter(Boolean);
+  m.append(page("Contato", h("div", { class: "cbox" },
+    btns.length ? btns : h("p", { class: "sub", style: "text-align:center" }, "Em breve teremos nosso contato por aqui."),
+    cfg.hours ? h("div", { class: "ci", style: "align-items:center;text-align:center;border:0" }, h("b", {}, "Horário de atendimento"), h("span", {}, cfg.hours)) : null)));
+}
+/* ============================================================
+   10. MENU DO TOPO (buildNav), DESENHAR A TELA (render), RODAPÉ (footer) E MODO CLARO/ESCURO (10b)
+   ============================================================ */
+function buildNav() {
+  const nav = $("#nav");
+  nav.textContent = "";
+  const dd = h("div", { class: "dd" });
+  const bt = h("button", { type: "button", "aria-haspopup": "true", "aria-expanded": "false", "data-k": "cat" }, "Categorias ▾");
+  const menu = h("div", { class: "ddm" }, cats.length ? cats.map((c) => h("a", { href: "#cat=" + c.id }, c.name)) : h("span", { class: "sub", style: "padding:10px 14px;margin:0" }, "Sem categorias"));
+  bt.addEventListener("click", () => { const o = dd.classList.toggle("open"); bt.setAttribute("aria-expanded", o ? "true" : "false"); });
+  dd.append(bt, menu);
+  const lk = (t, href, k) => h("a", { href, "data-k": k }, t);
+  nav.append(lk("Início", "#", "home"), dd, lk("Ofertas", "#ofertas", "ofertas"), lk("Sobre", "#sobre", "sobre"), lk("Contato", "#contato", "contato"));
+}
+/* Ouvintes do menu: ligados UMA vez só (buildNav pode rodar de novo quando os dados atualizam) */
+(() => {
+  const nav = $("#nav"), mn = $("#mn");
+  const close = () => { nav.classList.remove("open"); const dd = $(".dd"); if (dd) dd.classList.remove("open"); mn.setAttribute("aria-expanded", "false"); };
+  nav.addEventListener("click", (e) => { if (e.target.closest("a")) close(); });
+  mn.addEventListener("click", () => { const o = nav.classList.toggle("open"); mn.setAttribute("aria-expanded", o ? "true" : "false"); });
+  document.addEventListener("click", (e) => { if (!e.target.closest(".dd")) { const dd = $(".dd"); if (dd) dd.classList.remove("open"); } });
+})();
+function render() {
+  if (!ready) return;
+  const hs = location.hash.slice(1), m = $("#main");
+  m.textContent = "";
+  save();
+  const key = hs === "" ? "home" : hs.startsWith("cat=") ? "cat" : ["ofertas", "sobre", "contato"].includes(hs) ? hs : "";
+  document.querySelectorAll("#nav [data-k]").forEach((el) => el.classList.toggle("on", el.dataset.k === key));
+  if (hs === "carrinho") viewCart(m);
+  else if (hs === "ofertas") viewOfertas(m);
+  else if (hs === "sobre") viewSobre(m);
+  else if (hs === "contato") viewContato(m);
+  else if (hs.startsWith("p=")) viewProd(m, hs.slice(2));
+  else if (hs.startsWith("cat=")) viewCat(m, hs.slice(4));
+  else viewHome(m);
+}
+function footer() {
+  const f = $("#ft");
+  f.textContent = "";
+  f.append(cfg.logo_url ? h("img", { src: cfg.logo_url, alt: cfg.store_name || "Logo", style: "height:52px;margin-bottom:12px" }) : brandNode("lg", "align-items:center;margin-bottom:12px"));
+  if (cfg.cnpj) f.append(h("p", {}, "CNPJ: " + cfg.cnpj));
+  f.append(h("p", {}, "© " + new Date().getFullYear() + " Todos os direitos reservados"));
+  if (cfg.developer_name) {
+    const n = (cfg.developer_whatsapp || "").replace(/\D/g, "");
+    f.append(h("p", { style: "border-top:1px solid #333;padding-top:14px;font-size:13px" }, "Desenvolvido por ",
+      n ? h("a", { href: "https://wa.me/" + n, target: "_blank", rel: "noopener" }, cfg.developer_name) : cfg.developer_name));
+  }
+}
+/* ============================================================
+   10b. MODO CLARO / ESCURO (botão de sol e lua no topo; segue o aparelho e o cliente pode trocar)
+   ============================================================ */
+const MQ = window.matchMedia("(prefers-color-scheme: dark)");
+const isDark = () => (document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : MQ.matches);
+function paintTheme() {
+  const b = $("#theme"), d = isDark();
+  if (!b) return;
+  b.innerHTML = d
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  b.setAttribute("aria-label", d ? "Mudar para o modo claro" : "Mudar para o modo escuro");
+  b.title = d ? "Modo claro" : "Modo escuro";
+}
+if ($("#theme")) $("#theme").addEventListener("click", () => {
+  const t = isDark() ? "light" : "dark";
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("lojatheme", t); } catch (e) {}
+  paintTheme();
+});
+if (MQ.addEventListener) MQ.addEventListener("change", paintTheme);
+paintTheme();
+
+/* ============================================================
+   11. NAVEGAÇÃO E INICIALIZAÇÃO (carrega dados do banco e abre o site)
+   ============================================================ */
+window.addEventListener("hashchange", () => {
+  const hs = location.hash;
+  if (stack.length > 1 && stack[stack.length - 2] === hs) stack.pop(); else stack.push(hs);
+  render(); window.scrollTo(0, 0);
+});
+/* Mostra primeiro o que ficou salvo do último acesso (abre na hora) e atualiza em seguida com o banco */
+const CACHE_KEY = "lojadata";
+function paintAll() {
+  if (window.LojaBrand) window.LojaBrand(cfg);
+  footer();
+  buildNav();
+  ready = true;
+  render();
+}
+(async () => {
+  let hadCache = false;
+  try {
+    const d = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+    if (d && Array.isArray(d.c) && Array.isArray(d.p)) { cats = d.c; prods = d.p; cfg = d.s || {}; hadCache = true; save(); paintAll(); intro.finish(); }
+  } catch (e) {}
+  try {
+    save();
+    const [c, p, s] = await Promise.all([
+      db.from("categories").select("*").eq("visible", true).order("position").order("created_at"),
+      db.from("products").select("*").eq("visible", true).order("position").order("created_at", { ascending: false }),
+      db.from("site_settings").select("*").eq("id", 1).maybeSingle(),
+    ]);
+    const err = c.error || p.error || s.error;
+    if (err) {
+      if (!hadCache) { intro.close(); $("#main").textContent = ""; $("#main").append(h("p", { class: "sub ct" }, "Erro ao carregar a loja: " + err.message)); }
+      return;
+    }
+    const nc = c.data, np = p.data, ns = s.data || {};
+    const novo = JSON.stringify({ c: nc, p: np, s: ns });
+    let velho = ""; try { velho = localStorage.getItem(CACHE_KEY) || ""; } catch (e) {}
+    try { localStorage.setItem(CACHE_KEY, novo); localStorage.setItem("lojacfg", JSON.stringify({ store_name: ns.store_name, logo_url: ns.logo_url })); } catch (e) {}
+    if (!hadCache || novo !== velho) { cats = nc; prods = np; cfg = ns; paintAll(); }
+    intro.finish();
+  } catch (e) {
+    console.error("Erro ao carregar a loja:", e);
+    if (!hadCache) { intro.close(); $("#main").textContent = ""; $("#main").append(h("p", { class: "sub ct" }, "Não foi possível carregar a loja agora. Recarregue a página.")); }
+  }
+})();

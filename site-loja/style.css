@@ -1,0 +1,457 @@
+/* ============================================================
+   ESTILO DO SITE E DO PAINEL - ÍNDICE
+   Procure pelos títulos em MAIÚSCULAS abaixo. Cores principais: preto #000, verde WhatsApp #25d366.
+   ATENÇÃO: a ordem das regras importa (a de baixo vence a de cima). Não mude regras de lugar.
+   ============================================================ */
+
+/* ============================================================
+   BASE: corpo, textos, formulários
+   ============================================================ */
+body{margin:0;font-family:Poppins,Arial,sans-serif;color:#111;background:#fff}
+a{color:inherit}
+/* ============================================================
+   CABEÇALHO (barra preta do topo, logo, carrinho)
+   ============================================================ */
+.hd{background:#000;height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;color:#fff;border-bottom:1px solid #333}
+.lg{display:flex;flex-direction:column;line-height:1;text-decoration:none}
+.lg b{font-size:30px;letter-spacing:1px;background:linear-gradient(#fff,#9a9a9a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lg i{font-style:normal;font-size:9px;letter-spacing:5px;color:#ccc;margin-top:2px}
+.ic{display:flex;gap:24px;align-items:center}
+.ic a{display:flex;position:relative}
+.ic svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:1.8}
+.bd{position:absolute;top:-8px;right:-10px;background:#d62828;color:#fff;font-size:11px;font-weight:700;border-radius:10px;padding:1px 6px}
+.wrap{max-width:760px;margin:40px auto;padding:0 24px}
+.ct{max-width:1240px;margin:0 auto;padding:0 24px}
+h1{font-size:26px;margin:0 0 8px}
+.sub{color:#555;font-size:14px;margin:0 0 22px;display:block}
+label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
+input[type=email],input[type=password],input[type=text],select,textarea{width:100%;box-sizing:border-box;border:2px solid #ddd;border-radius:12px;padding:12px 16px;font:15px Poppins,Arial,sans-serif;background:#fff}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid #111;outline-offset:2px}
+/* ============================================================
+   BOTÕES (.btn preto, .btn.sec branco, .gw verde WhatsApp mais abaixo)
+   ============================================================ */
+.btn{background:#000;color:#fff;border:0;border-radius:14px;padding:12px 22px;font:600 14px Poppins,Arial,sans-serif;cursor:pointer}
+.btn.full{width:100%;margin-top:10px}
+.btn.sec{background:#fff;color:#111;border:1px solid #bbb;border-radius:10px;padding:8px 14px;font-weight:500;font-size:13px}
+.btn.sec.on{background:#000;color:#fff}
+.btn.del{color:#b00020;border-color:#e8a0a8}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+/* ============================================================
+   PAINEL DO DONO: abas, lista de itens, formulário
+   ============================================================ */
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
+.tabs{display:flex;gap:10px;margin:14px 0}
+.row{border:1px solid #e5e5e5;border-radius:14px;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.row .l,.row .r{display:flex;gap:12px;align-items:center}
+.mv{display:flex;flex-direction:column;gap:4px}
+.mv button{padding:2px 8px;border:1px solid #bbb;background:#fff;border-radius:6px;cursor:pointer}
+.tag{background:#eee;border-radius:10px;padding:2px 10px;font-size:12px;color:#444}
+.off{opacity:.55}
+.th{width:56px;height:56px;object-fit:cover;border-radius:8px;background:#ddd}
+.add{background:#f4f4f4;border-radius:14px;padding:16px;margin:18px 0 26px}
+.ck{display:flex;gap:8px;align-items:center;font-weight:500}
+.msg{min-height:22px;font-size:14px;margin:12px 0}
+.msg.err{color:#b00020}.msg.ok{color:#116b2d}
+[hidden]{display:none!important}
+/* ============================================================
+   HOME: banner, categorias e CARTÕES DE PRODUTO (.cd)
+   ============================================================ */
+.ban{height:300px;background:radial-gradient(circle at 50% 40%,#2a2a2a,#000 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff}
+.ban b{font-size:84px;line-height:1;background:linear-gradient(#fff,#8d8d8d);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ban span{letter-spacing:10px;font-size:18px}
+.bn{width:100%;display:block;max-height:420px;object-fit:cover}
+.sr{width:100%;box-sizing:border-box;margin-top:22px;border:2px solid #ddd;border-radius:30px;padding:12px 20px;font:15px Poppins,Arial,sans-serif}
+.ch{display:flex;gap:14px;overflow-x:auto;margin:18px 0 6px;padding-bottom:6px}
+.vt{background:#000;color:#fff;border-radius:14px;padding:12px 22px;font:600 13px Poppins,Arial,sans-serif;text-transform:uppercase;text-decoration:none;white-space:nowrap}
+.sh{display:flex;justify-content:space-between;align-items:center;margin:26px 0 14px}
+.sh h2{margin:0;font-size:22px;text-transform:uppercase}
+.gr{display:flex;gap:20px;overflow-x:auto;padding-bottom:10px}
+.gr.wrap{flex-wrap:wrap;overflow:visible}
+.cd{flex:0 0 240px;border:1px solid #e5e5e5;border-radius:14px;overflow:hidden;background:#fff;text-decoration:none;color:inherit}
+.im{height:230px;background:#e4e4e4;display:flex;align-items:center;justify-content:center;color:#555;font-size:13px}
+.im img{width:100%;height:100%;object-fit:cover}
+.in{padding:14px}
+.in p{margin:0;font-weight:600;color:#333}
+.in s{display:block;color:#666;font-size:13px;margin-top:8px}
+.in strong{display:block;font-size:20px}
+.sz{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;justify-content:center}
+.sz span{background:#eee;border:1px solid #ddd;border-radius:12px;padding:2px 9px;font-size:11px;font-weight:600}
+.szb{border:1px solid #bbb;background:#eee;border-radius:14px;padding:6px 14px;font:600 13px Poppins,Arial,sans-serif;cursor:pointer}
+.szb.on{background:#000;color:#fff}
+/* ============================================================
+   PÁGINA DO PRODUTO, BOTÃO WHATSAPP (.gw), CARRINHO E RODAPÉ
+   ============================================================ */
+.pv{max-width:460px;margin:30px auto;padding:0 20px;text-align:center}
+.pv img{max-width:100%;border-radius:14px}
+.gw{background:#25d366;color:#06260f;border:0;border-radius:12px;padding:15px;font:600 15px Poppins,Arial,sans-serif;width:100%;cursor:pointer;margin-top:10px}
+.cart{max-width:900px}
+.tot{background:#f4f4f4;border-radius:14px;padding:22px;margin-top:18px}
+.ft{background:#000;color:#fff;text-align:center;padding:30px 20px;margin-top:50px;border-radius:20px 20px 0 0;font-size:14px}
+.ft a{color:#ccc}
+/* ============================================================
+   PAINEL: fotos do produto
+   ============================================================ */
+.photos{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}
+.photos figure{margin:0;width:120px;text-align:center}
+.photos img{width:120px;height:120px;object-fit:cover;border-radius:10px;background:#ddd;display:block}
+.photos .btn.sec{padding:6px 8px;font-size:12px;margin-top:6px;width:100%}
+.photos .tag{display:block;margin-top:6px}
+/* ============================================================
+   CELULAR: ajustes para telas até 640px
+   ============================================================ */
+@media(max-width:640px){
+.hd{height:64px;padding:0 14px}.wrap{margin:24px auto;padding:0 14px}.ct{padding:0 14px}
+h1{font-size:22px}
+input[type=email],input[type=password],input[type=text],select,textarea{font-size:16px}
+.row{padding:12px}.row .l,.row .r{flex-wrap:wrap}.row .r{width:100%}
+.btn.sec,.mv button{min-height:44px}
+.tabs{overflow-x:auto}.tabs .btn{white-space:nowrap}
+.top{flex-wrap:wrap}
+.cd{flex:0 0 200px}.im{height:190px}
+.ban{height:200px}.ban b{font-size:60px}
+}
+/* ============================================================
+   PAINEL: miniaturas de foto, peças, janelas de aviso (.dlg) e botão voltar (.bk)
+   ============================================================ */
+.ph{position:relative;width:132px;height:132px;border-radius:14px;overflow:hidden;background:#e4e4e4;border:1px solid #ddd}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ib{position:absolute;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.72);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.ib svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ib:hover{background:#000}
+.ib.t{top:6px;right:6px}.ib.m{top:6px;right:46px}.ib.s{left:6px;bottom:6px}
+.bdg{position:absolute;left:6px;bottom:6px;background:#fff;color:#111;border-radius:12px;padding:3px 10px;font-size:11px;font-weight:600}
+.addph{width:132px;height:132px;border:2px dashed #aaa;border-radius:14px;background:#fff;color:#444;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:600 12px Poppins,Arial,sans-serif;cursor:pointer}
+.addph svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.addph:hover{border-color:#000;color:#000}
+@media(max-width:640px){.ph,.addph{width:calc(50% - 6px);height:auto;aspect-ratio:1}.ib{width:44px;height:44px}.ib.m{right:56px}}
+.grp{margin:10px 0}.gl{font-weight:600;font-size:14px;margin-bottom:6px}
+.pc{border:1px solid #ddd;border-radius:12px;padding:12px;margin-bottom:10px;background:#fff;display:flex;flex-direction:column;gap:8px}
+.pre{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:#555}
+.pre .btn.sec{padding:6px 12px;min-height:36px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:100}
+.dlg{background:#fff;border-radius:16px;padding:24px;max-width:420px;width:100%;box-sizing:border-box;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.dlg h3{margin:0 0 10px;font-size:18px}
+.dlg p{margin:0 0 16px;color:#444;font-size:14px;line-height:1.5}
+.dlg input{margin-bottom:16px}
+.dbtn{display:flex;justify-content:flex-end;gap:10px}
+.dbtn .btn{padding:10px 20px;min-height:44px}
+.btn.dng{background:#b00020}
+.bk{display:inline-flex;align-items:center;gap:8px;background:#fff;color:#111;border:2px solid #111;border-radius:30px;padding:9px 20px 9px 14px;font:600 14px Poppins,Arial,sans-serif;cursor:pointer;margin:18px 0 12px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.bk svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.bk:hover{background:#111;color:#fff}
+@media(max-width:640px){.bk{min-height:44px}}
+
+/* Tela de entrada */
+#intro{position:fixed;inset:0;background:radial-gradient(circle at 50% 45%,#1d1d1d,#000 70%);z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;transition:opacity .6s ease;animation:spAuto .01s linear 8s forwards;cursor:pointer}
+#intro.out{opacity:0;pointer-events:none}
+#intro.out #introLogo{transform:scale(1.08)}
+#introLogo{width:min(82vw,480px);min-height:120px;display:flex;align-items:center;justify-content:center;opacity:0;transition:transform .6s ease}
+#introLogo img{max-width:100%;max-height:34vh;object-fit:contain;display:block}
+#introLogo.go{animation:spIn 1s cubic-bezier(.2,.7,.2,1) forwards,spGlow 2.2s ease-in-out .9s infinite}
+.sp-bar{width:min(46vw,200px);height:2px;background:#333;border-radius:2px;overflow:hidden}
+.sp-bar span{display:block;height:100%;width:100%;background:linear-gradient(90deg,transparent,#fff,transparent);transform:translateX(-100%);animation:spBar 1.4s ease-in-out infinite}
+@keyframes spIn{from{opacity:0;transform:scale(.82);filter:blur(10px)}to{opacity:1;transform:scale(1);filter:blur(0)}}
+@keyframes spGlow{0%,100%{filter:drop-shadow(0 0 0 rgba(255,255,255,0))}50%{filter:drop-shadow(0 0 18px rgba(255,255,255,.35))}}
+@keyframes spBar{to{transform:translateX(100%)}}
+@keyframes spAuto{to{opacity:0;visibility:hidden;pointer-events:none}}
+body.sp-lock{overflow:hidden}
+/* Efeitos ao passar o mouse / tocar */
+.gr{padding:10px 4px 18px}
+.im{overflow:hidden}
+.im img{transition:transform .5s ease}
+.cd,.vt,.btn,.gw,.szb,.row{transition:transform .2s ease,box-shadow .2s ease,background .2s,color .2s,border-color .2s,filter .2s}
+.ic svg{transition:transform .2s ease}
+.cd:active{transform:scale(.98)}
+.btn:active,.vt:active,.gw:active{transform:scale(.97)}
+@media(hover:hover){
+.cd:hover{transform:translateY(-6px);box-shadow:0 14px 30px rgba(0,0,0,.18);border-color:#111}
+.cd:hover .im img{transform:scale(1.07)}
+.vt:hover{background:#333;transform:translateY(-2px);box-shadow:0 6px 14px rgba(0,0,0,.25)}
+.btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.btn.sec:hover:not(:disabled){background:#f0f0f0}
+.btn.sec.on:hover:not(:disabled){background:#000}
+.gw:hover{filter:brightness(1.07);transform:translateY(-2px);box-shadow:0 6px 16px rgba(37,211,102,.4)}
+.szb:hover{border-color:#000;background:#ddd}
+.szb.on:hover{background:#000}
+.ic a:hover svg{transform:scale(1.18)}
+.lg:hover{opacity:.85}
+.row:hover{border-color:#111}
+}
+@media(prefers-reduced-motion:reduce){
+#introLogo.go{animation:none;opacity:1}
+.sp-bar span{animation:none;transform:none}
+.cd:hover,.btn:hover,.vt:hover,.gw:hover{transform:none!important}
+}
+
+/* Menu do topo */
+.hd{position:relative}
+.nv{display:flex;gap:30px;font-size:14px;font-weight:500;align-items:center}
+.nv>a,.nv .dd>button{color:#fff;background:none;border:0;font:inherit;cursor:pointer;padding:6px 0;text-decoration:none;border-bottom:2px solid transparent}
+.nv .on{border-bottom-color:#fff}
+.dd{position:relative}
+.ddm{position:absolute;top:100%;left:-12px;background:#111;border:1px solid #333;border-radius:12px;padding:8px;min-width:230px;max-height:70vh;overflow:auto;display:none;z-index:50;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+.dd.open .ddm{display:block}
+.ddm a{display:block;color:#fff;text-decoration:none;padding:10px 14px;border-radius:8px;white-space:nowrap}
+.ddm a:hover{background:#222}
+.mn{display:none;background:none;border:0;padding:0;cursor:pointer}
+.mn svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round}
+@media(hover:hover) and (min-width:861px){.dd:hover .ddm{display:block}}
+@media(max-width:860px){
+.mn{display:flex}
+.nv{display:none;position:absolute;top:100%;left:0;right:0;background:#000;flex-direction:column;align-items:stretch;gap:0;padding:8px 16px 16px;border-bottom:1px solid #333;z-index:60}
+.nv.open{display:flex}
+.nv>a,.nv .dd>button{padding:14px 0;text-align:left;width:100%;border-bottom:1px solid #222}
+.ddm{position:static;display:block;border:0;background:none;box-shadow:none;padding:0 0 0 14px;max-height:none}
+/* Celular: esconde o item "Categorias" do menu (as categorias já aparecem na home). Para voltar a mostrar, apague a linha abaixo */
+.nv .dd{display:none}
+}
+/* ============================================================
+   PÁGINAS SOBRE E CONTATO
+   ============================================================ */
+.txt{max-width:640px;margin:0 auto 30px;font-size:15px;line-height:1.7;color:#222}
+.ci{display:flex;flex-direction:column;gap:2px;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid #eee}
+.ci b{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#555}
+
+/* Botões da página Contato */
+.cbox{max-width:440px;margin:10px auto 30px;display:flex;flex-direction:column;gap:14px;align-items:stretch}
+.cbtn{display:flex;align-items:center;gap:16px;padding:16px 20px;border-radius:18px;text-decoration:none;color:#fff;background:#000;box-shadow:0 4px 14px rgba(0,0,0,.18);transition:transform .2s ease,box-shadow .2s ease}
+.cbtn svg{width:34px;height:34px;flex:0 0 34px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cbtn .cl{display:flex;flex-direction:column;text-align:left;min-width:0}
+.cbtn b{font-size:16px}
+.cbtn small{font-size:13px;opacity:.92;margin-top:2px;overflow-wrap:anywhere}
+.cbtn.wa{background:#25d366;color:#06260f}
+.cbtn.ig{background:linear-gradient(45deg,#833ab4,#c13584,#e1306c)}
+.cbtn:active{transform:scale(.98)}
+@media(hover:hover){.cbtn:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(0,0,0,.28)}}
+
+/* Pedidos */
+.row.opn{border-radius:14px 14px 0 0;margin-bottom:0}
+.od{border:1px solid #e5e5e5;border-top:0;border-radius:0 0 14px 14px;padding:14px 18px;margin-bottom:12px;background:#fafafa}
+.oi{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+
+/* Painel: cartões de configurações e grupos */
+.card{border:1px solid #e5e5e5;border-radius:16px;padding:6px 20px 20px;margin-bottom:18px;background:#fff}
+.card h2{font-size:18px;margin:16px 0 4px}
+.hint{color:#555;font-size:13px;margin:0 0 12px}
+.up2{display:grid;grid-template-columns:1fr 2fr;gap:16px}
+.upb{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.upb .prev{width:100%}
+.prev{background:#111;color:#aaa;border-radius:12px;min-height:100px;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:8px;box-sizing:border-box;font-size:13px}
+.prev img{max-width:100%;max-height:120px;object-fit:contain}
+.prev.ban{padding:0}
+.prev.ban img{width:100%;max-height:none;object-fit:cover}
+label.btn{display:inline-block;margin:0;cursor:pointer;font-size:13px}
+.gh{margin:24px 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#555}
+@media(max-width:640px){.up2{grid-template-columns:1fr}}
+
+/* Aviso de pedido novo */
+.toast{position:fixed;top:84px;right:16px;left:16px;max-width:360px;margin-left:auto;background:#111;color:#fff;border-radius:14px;padding:14px 18px;box-shadow:0 10px 30px rgba(0,0,0,.35);z-index:90;font-size:14px;font-weight:600;transform:translateY(-12px);opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease}
+.toast.on{opacity:1;transform:none}
+
+/* Setas de ordem: seta visível (antes ficava branca sobre branco) */
+.mv button{color:#111}
+.mv button:disabled{opacity:.35;cursor:not-allowed}
+.tg{background:none;border:0;padding:0;cursor:pointer;display:flex}
+.tg svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html{color-scheme:light dark}
+html[data-theme="light"]{color-scheme:light}
+html[data-theme="dark"]{color-scheme:dark}
+/* ============================================================
+   MODO ESCURO (todas as regras com html[data-theme="dark"] ou prefers-color-scheme)
+   ============================================================ */
+/* Modo escuro: automático pelo aparelho; no painel o dono pode forçar claro ou escuro */
+@media(prefers-color-scheme:dark){
+html:not([data-theme="light"]) body{background:#121212;color:#ececec}
+html:not([data-theme="light"]) .sub,html:not([data-theme="light"]) .hint,html:not([data-theme="light"]) .gh,html:not([data-theme="light"]) .ci b{color:#a9a9a9}
+html:not([data-theme="light"]) .txt{color:#dedede}
+html:not([data-theme="light"]) input[type=email],html:not([data-theme="light"]) input[type=password],html:not([data-theme="light"]) input[type=text],html:not([data-theme="light"]) select,html:not([data-theme="light"]) textarea{background:#1e1e1e;color:#ececec;border-color:#444}
+html:not([data-theme="light"]) input::placeholder,html:not([data-theme="light"]) textarea::placeholder{color:#8a8a8a}
+html:not([data-theme="light"]) .btn{background:#f2f2f2;color:#111}
+html:not([data-theme="light"]) .btn.sec{background:#1e1e1e;color:#ececec;border-color:#555}
+html:not([data-theme="light"]) .btn.sec.on{background:#f2f2f2;color:#111;border-color:#f2f2f2}
+html:not([data-theme="light"]) .btn.del{color:#ff8a8a;border-color:#7a3a40}
+html:not([data-theme="light"]) .btn.dng{background:#d6384f;color:#fff}
+html:not([data-theme="light"]) .row,html:not([data-theme="light"]) .pn,html:not([data-theme="light"]) .pc,html:not([data-theme="light"]) .cd{background:#171717;border-color:#333}
+html:not([data-theme="light"]) .card{background:#171717;border-color:#333}
+html:not([data-theme="light"]) .add,html:not([data-theme="light"]) .tot{background:#1b1b1b}
+html:not([data-theme="light"]) .od{background:#1a1a1a;border-color:#333}
+html:not([data-theme="light"]) .tag{background:#2a2a2a;color:#cfcfcf}
+html:not([data-theme="light"]) .th,html:not([data-theme="light"]) .im,html:not([data-theme="light"]) .ph{background:#2a2a2a}
+html:not([data-theme="light"]) .im{color:#aaa}
+html:not([data-theme="light"]) .in p{color:#f0f0f0}
+html:not([data-theme="light"]) .in s{color:#9a9a9a}
+html:not([data-theme="light"]) .sz span{background:#2a2a2a;border-color:#444;color:#ddd}
+html:not([data-theme="light"]) .szb{background:#2a2a2a;border-color:#555;color:#eee}
+html:not([data-theme="light"]) .szb.on{background:#f2f2f2;color:#111;border-color:#f2f2f2}
+html:not([data-theme="light"]) .vt{background:#f2f2f2;color:#111}
+html:not([data-theme="light"]) .bk{background:#1e1e1e;color:#f0f0f0;border-color:#f0f0f0}
+html:not([data-theme="light"]) .ci{border-color:#2a2a2a}
+html:not([data-theme="light"]) .dlg{background:#1e1e1e;color:#ececec}
+html:not([data-theme="light"]) .dlg p{color:#bdbdbd}
+html:not([data-theme="light"]) .mv button{background:#222;color:#eee;border-color:#555}
+html:not([data-theme="light"]) .addph{background:#1e1e1e;color:#ddd;border-color:#666}
+html:not([data-theme="light"]) .cbtn:not(.wa):not(.ig){background:#2b2b2b}
+html:not([data-theme="light"]) .toast{background:#2a2a2a;border:1px solid #444}
+html:not([data-theme="light"]) .msg.err{color:#ff8a8a}
+html:not([data-theme="light"]) .msg.ok{color:#6fdc8c}
+}
+@media(prefers-color-scheme:dark) and (hover:hover){
+html:not([data-theme="light"]) .cd:hover{border-color:#e5e5e5;box-shadow:0 14px 30px rgba(0,0,0,.6)}
+html:not([data-theme="light"]) .vt:hover{background:#d0d0d0;color:#111}
+html:not([data-theme="light"]) .bk:hover{background:#f2f2f2;color:#111}
+html:not([data-theme="light"]) .row:hover{border-color:#bbb}
+html:not([data-theme="light"]) .btn:hover:not(:disabled){box-shadow:0 6px 16px rgba(0,0,0,.6)}
+}
+html[data-theme="dark"] body{background:#121212;color:#ececec}
+html[data-theme="dark"] .sub,html[data-theme="dark"] .hint,html[data-theme="dark"] .gh,html[data-theme="dark"] .ci b{color:#a9a9a9}
+html[data-theme="dark"] .txt{color:#dedede}
+html[data-theme="dark"] input[type=email],html[data-theme="dark"] input[type=password],html[data-theme="dark"] input[type=text],html[data-theme="dark"] select,html[data-theme="dark"] textarea{background:#1e1e1e;color:#ececec;border-color:#444}
+html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::placeholder{color:#8a8a8a}
+html[data-theme="dark"] .btn{background:#f2f2f2;color:#111}
+html[data-theme="dark"] .btn.sec{background:#1e1e1e;color:#ececec;border-color:#555}
+html[data-theme="dark"] .btn.sec.on{background:#f2f2f2;color:#111;border-color:#f2f2f2}
+html[data-theme="dark"] .btn.del{color:#ff8a8a;border-color:#7a3a40}
+html[data-theme="dark"] .btn.dng{background:#d6384f;color:#fff}
+html[data-theme="dark"] .row,html[data-theme="dark"] .pn,html[data-theme="dark"] .pc,html[data-theme="dark"] .cd{background:#171717;border-color:#333}
+html[data-theme="dark"] .card{background:#171717;border-color:#333}
+html[data-theme="dark"] .add,html[data-theme="dark"] .tot{background:#1b1b1b}
+html[data-theme="dark"] .od{background:#1a1a1a;border-color:#333}
+html[data-theme="dark"] .tag{background:#2a2a2a;color:#cfcfcf}
+html[data-theme="dark"] .th,html[data-theme="dark"] .im,html[data-theme="dark"] .ph{background:#2a2a2a}
+html[data-theme="dark"] .im{color:#aaa}
+html[data-theme="dark"] .in p{color:#f0f0f0}
+html[data-theme="dark"] .in s{color:#9a9a9a}
+html[data-theme="dark"] .sz span{background:#2a2a2a;border-color:#444;color:#ddd}
+html[data-theme="dark"] .szb{background:#2a2a2a;border-color:#555;color:#eee}
+html[data-theme="dark"] .szb.on{background:#f2f2f2;color:#111;border-color:#f2f2f2}
+html[data-theme="dark"] .vt{background:#f2f2f2;color:#111}
+html[data-theme="dark"] .bk{background:#1e1e1e;color:#f0f0f0;border-color:#f0f0f0}
+html[data-theme="dark"] .ci{border-color:#2a2a2a}
+html[data-theme="dark"] .dlg{background:#1e1e1e;color:#ececec}
+html[data-theme="dark"] .dlg p{color:#bdbdbd}
+html[data-theme="dark"] .mv button{background:#222;color:#eee;border-color:#555}
+html[data-theme="dark"] .addph{background:#1e1e1e;color:#ddd;border-color:#666}
+html[data-theme="dark"] .cbtn:not(.wa):not(.ig){background:#2b2b2b}
+html[data-theme="dark"] .toast{background:#2a2a2a;border:1px solid #444}
+html[data-theme="dark"] .msg.err{color:#ff8a8a}
+html[data-theme="dark"] .msg.ok{color:#6fdc8c}
+@media(hover:hover){
+html[data-theme="dark"] .cd:hover{border-color:#e5e5e5;box-shadow:0 14px 30px rgba(0,0,0,.6)}
+html[data-theme="dark"] .vt:hover{background:#d0d0d0;color:#111}
+html[data-theme="dark"] .bk:hover{background:#f2f2f2;color:#111}
+html[data-theme="dark"] .row:hover{border-color:#bbb}
+html[data-theme="dark"] .btn:hover:not(:disabled){box-shadow:0 6px 16px rgba(0,0,0,.6)}
+}
+
+/* Setas das categorias na lista de produtos */
+.gh2{display:flex;align-items:center;gap:12px;margin:24px 0 10px}
+.gh2 .gh{margin:0}
+.mv.h{flex-direction:row}
+
+/* ============================================================
+   OLHINHO DA SENHA (tela de login do painel)
+   ============================================================ */
+.pw{position:relative}
+.pw input{padding-right:52px}
+.pw button{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:none;border:0;padding:0;cursor:pointer;color:#555;border-radius:10px}
+@media(prefers-color-scheme:dark){html:not([data-theme="light"]) .pw button{color:#ddd}}
+html[data-theme="dark"] .pw button{color:#ddd}
+
+/* ============================================================
+   v17: carregamento sem "buracos", Ver mais, celular menor, sem zoom
+   ============================================================ */
+/* Rodapé só aparece quando já tem conteúdo (antes de carregar fica escondido) */
+.ft:empty{display:none}
+/* Sem zoom por toque duplo (ex.: apertar + várias vezes) */
+html,body,a,button,input,select,textarea,label,.cd,.szb{touch-action:manipulation}
+/* Esqueleto mostrado enquanto os dados chegam */
+.sk{max-width:1100px;margin:0 auto;padding:20px 24px}
+.sk1{height:200px;border-radius:14px}
+.sk2{height:44px;border-radius:30px;margin-top:22px}
+.sk3{display:flex;gap:14px;margin-top:26px;overflow:hidden}
+.sk3 i{flex:0 0 150px;height:230px;border-radius:14px}
+.sk1,.sk2,.sk3 i{background:linear-gradient(90deg,rgba(128,128,128,.14),rgba(128,128,128,.26),rgba(128,128,128,.14));background-size:200% 100%;animation:skMove 1.3s ease-in-out infinite}
+@keyframes skMove{from{background-position:200% 0}to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.sk1,.sk2,.sk3 i{animation:none}}
+/* Cartão "Ver mais" */
+.cd.mais{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:#000;color:#fff;border-color:#000;min-height:240px;padding:20px}
+.cd.mais .mi{width:64px;height:64px;border-radius:50%;border:2px solid currentColor;display:flex;align-items:center;justify-content:center;font-size:38px;line-height:1;padding-bottom:4px;box-sizing:border-box}
+.cd.mais strong{font-size:20px}
+@media(prefers-color-scheme:dark){
+html:not([data-theme="light"]) .cd.mais{background:#f2f2f2;color:#111;border-color:#f2f2f2}
+}
+html[data-theme="dark"] .cd.mais{background:#f2f2f2;color:#111;border-color:#f2f2f2}
+/* Celular: produtos menores (2 por linha nas listas) */
+@media(max-width:640px){
+.sk{padding:16px 14px}.sk1{height:150px}
+.gr{gap:12px}
+.cd{flex:0 0 150px}
+.im{height:150px}
+.in{padding:10px}
+.in p{font-size:13px}
+.in s{font-size:12px;margin-top:4px}
+.in strong{font-size:16px}
+.sz{gap:4px;margin-top:6px}
+.sz span{font-size:10px;padding:1px 7px}
+.gr.wrap .cd{flex:0 0 calc(50% - 8px);box-sizing:border-box}
+.gr.wrap .im{height:auto;aspect-ratio:1}
+.cd.mais{min-height:200px}
+.cd.mais .mi{width:52px;height:52px;font-size:32px}
+.cd.mais strong{font-size:16px}
+}
+
+/* ============================================================
+   TOPO TRAVADO: menu (início, ofertas, sobre, contato) fica fixo ao rolar;
+   a barra "Buscar produtos" trava logo abaixo dele. Só os produtos rolam.
+   ============================================================ */
+.hd.hd-fix{position:-webkit-sticky;position:sticky;top:0;z-index:70}
+.srw{position:-webkit-sticky;position:sticky;top:72px;z-index:40;background:#fff;margin:0 -24px;padding:16px 24px 10px}
+.srw .sr{margin-top:0}
+.srw .ch{margin:12px 0 0;padding-bottom:4px}
+@media(max-width:640px){
+.srw{top:64px;margin:0 -14px;padding:12px 14px 8px}
+}
+@media(prefers-color-scheme:dark){
+html:not([data-theme="light"]) .srw{background:#121212}
+}
+html[data-theme="dark"] .srw{background:#121212}
+
+/* TOPO TRAVADO: ajuste automático ao tamanho do celular (espaços e botões encolhem em telas menores) */
+@media(max-width:640px){
+.srw{padding:clamp(6px,2vw,12px) 14px clamp(4px,1.5vw,8px)}
+.srw .sr{padding:clamp(8px,2.6vw,12px) clamp(14px,4.5vw,20px)}
+.srw .ch{margin-top:clamp(6px,2vw,12px);gap:clamp(6px,2vw,14px);padding-bottom:2px}
+.srw .ch .vt{padding:clamp(8px,2.4vw,12px) clamp(12px,3.8vw,22px);font-size:clamp(11px,3.3vw,13px);border-radius:clamp(10px,3vw,14px)}
+}
+/* Celular deitado / tela baixa: só o menu fica travado, para sobrar espaço para os produtos */
+@media(max-height:480px){
+.srw{position:static}
+}
+
+/* Ícone de lupa dentro da barra de busca */
+.sbx{position:relative}
+.sbx .si{position:absolute;left:18px;top:50%;width:20px;height:20px;transform:translateY(-50%);pointer-events:none;background:#8a8a8a;opacity:.85;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") center/contain no-repeat}
+.srw .sbx .sr{padding-left:48px}
+
+/* Lupa também na busca de pedidos do painel do dono */
+.sbx input{padding-left:48px}
+
+/* ============================================================
+   PAINEL DO DONO: menu do topo, título "Painel do dono" com o botão Sair e as abas
+   (Categorias, Produtos, Pedidos...) ficam TRAVADOS ao rolar. Só o conteúdo de cada aba rola.
+   ============================================================ */
+.pk{position:-webkit-sticky;position:sticky;top:72px;z-index:40;background:#fff;margin:0 -24px;padding:10px 24px 8px}
+.pk .top{margin-bottom:0}
+.pk h1{margin:0;font-size:clamp(20px,5.4vw,26px)}
+.pk .tabs{margin:10px 0 0;padding-bottom:2px}
+@media(max-width:640px){
+.pk{top:64px;margin:0 -14px;padding:8px 14px 6px}
+.pk .tabs{margin-top:8px}
+}
+@media(max-height:480px){
+.pk{position:static}
+}
+@media(prefers-color-scheme:dark){
+html:not([data-theme="light"]) .pk{background:#121212}
+}
+html[data-theme="dark"] .pk{background:#121212}

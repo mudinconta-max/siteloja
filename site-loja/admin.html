@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex, nofollow">
+<script>try{var t=localStorage.getItem("lojatheme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<title>Painel do dono</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css?v=29">
+</head>
+<body>
+<header class="hd hd-fix">
+  <a class="lg" id="logo" href="index.html"><b>PAINEL</b><i>DO DONO</i></a>
+  <div class="ic"><button class="tg" id="theme" type="button" aria-label="Alternar entre modo claro e escuro"></button></div>
+</header>
+<main class="wrap">
+  <section id="login">
+    <h1>Acesso do dono</h1>
+    <p class="sub">Entre com o e-mail e a senha do dono da loja.</p>
+    <form id="loginForm">
+      <label for="email">E-mail</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="senha">Senha</label>
+      <div class="pw">
+        <input id="senha" type="password" autocomplete="current-password" required>
+        <button type="button" id="verSenha" aria-label="Mostrar senha" aria-pressed="false"></button>
+      </div>
+      <div class="msg err" id="loginMsg" role="alert"></div>
+      <button class="btn" id="loginBtn" type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <section id="panel" hidden>
+    <div class="pk">
+    <div class="top"><h1>Painel do dono</h1><button class="btn sec" id="logout" type="button">Sair</button></div>
+    <div class="tabs">
+      <button class="btn sec on" type="button" data-tab="cats">Categorias</button>
+      <button class="btn sec" type="button" data-tab="prods">Produtos</button>
+      <button class="btn sec" type="button" data-tab="orders">Pedidos</button>
+      <button class="btn sec" type="button" data-tab="cfg">Configurações</button>
+      <button class="btn sec" type="button" data-tab="dev" id="tabDev">Dev</button>
+    </div>
+    </div>
+    <div class="msg" id="msg" role="status"></div>
+
+    <div id="tab-cats">
+      <p class="sub">A ordem abaixo é a ordem na loja. Use as setas para mudar.</p>
+      <form class="add" id="addForm">
+        <label for="newName" style="margin-top:0">Nova categoria</label>
+        <input id="newName" type="text" maxlength="60" placeholder="Ex.: Conjuntos" required>
+        <label class="ck" style="margin:12px 0"><input id="newPromo" type="checkbox"> É promoção</label>
+        <button class="btn" type="submit">Adicionar</button>
+      </form>
+      <div id="list"></div>
+    </div>
+
+    <div id="tab-prods" hidden>
+      <form class="add" id="pf">
+        <label for="pcat" style="margin-top:0">Categoria</label>
+        <select id="pcat" required></select>
+        <label for="pname">Nome</label>
+        <input id="pname" type="text" maxlength="120" required>
+        <label for="pprice">Preço (ex.: 85,00)</label>
+        <input id="pprice" type="text" inputmode="decimal" required>
+        <label for="pold">Preço antigo, riscado (opcional)</label>
+        <input id="pold" type="text" inputmode="decimal">
+        <label>Peças e tamanhos</label>
+        <p class="sub" style="margin:0 0 8px">Produto simples: uma peça só. Kit: uma peça para cada item (camisa, calça, tênis...), cada uma com seus tamanhos.</p>
+        <div id="pparts"></div>
+        <button class="btn sec" id="paddpart" type="button">+ Adicionar peça</button>
+        <label for="pdesc">Descrição (opcional)</label>
+        <textarea id="pdesc" rows="3"></textarea>
+        <label for="pfiles">Fotos do produto (a primeira é a principal)</label>
+        <input id="pfiles" type="file" accept="image/*" multiple hidden>
+        <div class="photos" id="pphotos" aria-label="Fotos atuais do produto"></div>
+        <div style="margin-top:16px;display:flex;gap:10px">
+          <button class="btn" id="pbtn" type="submit">Adicionar produto</button>
+          <button class="btn sec" id="pcancel" type="button" hidden>Cancelar edição</button>
+        </div>
+      </form>
+      <div id="plist"></div>
+    </div>
+
+    <div id="tab-orders" hidden>
+      <div class="add">
+        <label for="osearch" style="margin-top:0">Buscar pedido (código ou nome do cliente)</label>
+        <div class="sbx"><span class="si" aria-hidden="true"></span><input id="osearch" type="text" placeholder="Ex.: PED-0512-4F9A"></div>
+      </div>
+      <div id="olist"></div>
+    </div>
+
+    <div id="tab-cfg" hidden>
+      <form id="cf">
+        <section class="card">
+          <h2>Dados da loja</h2>
+          <label for="cname">Nome da loja</label>
+          <input id="cname" type="text">
+          <label for="cwa">WhatsApp da loja (com DDD, só números. Ex.: 5584999999999)</label>
+          <input id="cwa" type="text" inputmode="numeric">
+          <label for="ccnpj">CNPJ</label>
+          <input id="ccnpj" type="text">
+        </section>
+        <section class="card">
+          <h2>Página Contato</h2>
+          <label for="caddr">Endereço (abre no Google Maps)</label>
+          <input id="caddr" type="text">
+          <label for="cig">Instagram (ex.: @seuinstagram)</label>
+          <input id="cig" type="text">
+          <label for="chours">Horário de atendimento</label>
+          <input id="chours" type="text" placeholder="Ex.: Seg a Sáb, 9h às 18h">
+        </section>
+        <section class="card">
+          <h2>Página Sobre</h2>
+          <label for="cabout">Texto (parágrafos separados por linha em branco)</label>
+          <textarea id="cabout" rows="5"></textarea>
+        </section>
+        <button class="btn" id="cbtn" type="submit">Salvar configurações</button>
+      </form>
+    </div>
+
+    <div id="tab-dev" hidden>
+      <div id="dev"></div>
+      <form id="cfApar" hidden>
+        <div class="gh">Aparência da loja</div>
+        <section class="card">
+          <h2>Logo e banner da loja</h2>
+          <p class="hint">Logo: PNG com fundo transparente e letras claras (o topo da loja é preto). Banner: imagem larga, de preferência 1920 x 600.</p>
+          <div class="up2">
+            <div class="upb"><b>Logo</b><div class="prev" id="plogo">Sem logo</div><label class="btn sec" for="clogo">Escolher logo</label><input id="clogo" type="file" accept="image/*" hidden></div>
+            <div class="upb"><b>Banner</b><div class="prev ban" id="pban">Sem banner</div><label class="btn sec" for="cbanner">Escolher banner</label><input id="cbanner" type="file" accept="image/*" hidden></div>
+          </div>
+        <button class="btn" id="cabtn" type="submit">Salvar logo e banner</button>
+        </section>
+      </form>
+      <form id="cfRod" hidden>
+        <div class="gh">Rodapé</div>
+        <section class="card">
+          <h2>Rodapé "Desenvolvido por"</h2>
+          <label for="cdev">Nome</label>
+          <input id="cdev" type="text">
+          <label for="cdevwa">WhatsApp (só números)</label>
+          <input id="cdevwa" type="text" inputmode="numeric">
+        <button class="btn" id="crbtn" type="submit">Salvar rodapé</button>
+        </section>
+      </form>
+    </div>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js?v=17" charset="utf-8"></script>
+<script src="dialog.js?v=17" charset="utf-8"></script>
+<script>if(typeof supabase==='undefined'||typeof SUPABASE_URL==='undefined'){document.body.insertAdjacentHTML('afterbegin','<p style="padding:20px;color:#b00020">Erro: não carreguei a biblioteca do Supabase ou o config.js. Confira se todos os arquivos estão na mesma pasta e se há internet.</p>')}</script>
+<script src="admin.js?v=29" charset="utf-8"></script>
+</body>
+</html>

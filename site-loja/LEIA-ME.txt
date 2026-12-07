@@ -1,0 +1,108 @@
+LOJA - COMO PUBLICAR E ENTREGAR AO DONO
+
+1) ANTES DE PUBLICAR (rodar uma vez no SQL Editor do Supabase)
+   alter table public.products add column if not exists parts jsonb not null default '[]'::jsonb;
+   alter table public.site_settings
+     add column if not exists about_text text, add column if not exists address text,
+     add column if not exists hours text, add column if not exists instagram text;
+
+   Pedidos: rodar tambem o arquivo migracao-pedidos.sql (loja que ja existe).
+   Em loja nova, o banco-de-dados.sql ja inclui tudo.
+
+   Ordem dos produtos (loja que ja existe, rodar uma vez): update public.products set position = 0;
+
+2) PUBLICAR NO DOMINIO DA LOJA (sem "vercel.app")
+   - Compre o dominio (ex.: nomedaloja.com.br no Registro.br).
+   - Crie conta gratuita no Netlify, Cloudflare Pages ou Vercel e envie a PASTA do site
+     (todos os arquivos juntos: index.html, admin.html, *.js, style.css).
+   - Na hospedagem, abra "Domains / Domínios" > adicionar domínio próprio e siga as
+     instruções de DNS. O endereço do painel será nomedaloja.com/admin.html
+
+3) TROCAR O E-MAIL DE TESTE PELO E-MAIL DO DONO (Supabase)
+   a. Authentication > Users > Add user: e-mail do dono + senha, marcar "Auto confirm".
+   b. Copiar o ID (UUID) do novo usuario e rodar no SQL Editor:
+        insert into public.owners (user_id) values ('ID_DO_NOVO_USUARIO');
+   c. Excluir o usuario de teste em Authentication > Users (a linha dele em "owners"
+      some junto).
+   d. Conferir que a criação de novos usuários (signups) continua DESLIGADA.
+
+4) NUNCA colocar no site chave "sb_secret_" ou "service_role". A chave "publishable"
+   que está no config.js é pública e segura.
+
+5) USAR ESTE SITE COMO BASE PARA OUTRA LOJA
+   a. Criar um projeto novo no Supabase para a loja nova.
+   b. SQL Editor: rodar o arquivo banco-de-dados.sql inteiro (já tem tudo).
+   c. Authentication: criar o usuário do dono (Auto confirm) e rodar
+        insert into public.owners (user_id) values ('ID_DO_USUARIO');
+      Deixar a criação de novos usuários (signups) desligada.
+   d. config.js: colar a URL e a chave "publishable" do projeto novo.
+   e. Logo da animação de entrada: este pacote não traz o arquivo logo-entrada.png. Depois de publicar, envie a
+      logo (PNG, fundo transparente) pela aba Dev > "Logo da animação de entrada" (sem mexer em arquivos).
+   f. A loja (index.html) já pega nome e logo das Configurações e guarda no aparelho (não pisca marca errada).
+      O cabeçalho do painel (admin.html) já vem neutro ("PAINEL / DO DONO") e passa a mostrar a logo enviada nas Configurações (se não houver logo, continua o texto neutro).
+      A animação de entrada aparece em todo carregamento (menos ao voltar pelo navegador) e começa na hora.
+      O site guarda a última lista de produtos no aparelho e abre instantâneo; atualiza sozinho em seguida.
+   g. No painel > Configurações (parte do cliente): nome, WhatsApp, CNPJ, Sobre, endereço, horário e Instagram.
+      Na aba Dev (parte sua, com a senha dev, em seções separadas): donos, logo da entrada, logo e banner, rodapé.
+      Depois cadastrar categorias e produtos.
+   h. Publicar (passo 2).
+
+6) AVISO QUANDO O SITE CAIR
+   Um site que caiu não consegue avisar ninguém, então o aviso vem de um serviço
+   externo que "visita" o site de tempos em tempos. Sugestão: UptimeRobot (plano
+   gratuito): cria um monitor para o endereço da loja e avisa por e-mail e pelo app no
+   celular. Para chegar no WhatsApp é preciso ligar esse serviço a um robô de WhatsApp
+   (por exemplo, pela API oficial do WhatsApp Business, que é paga, ou por serviços
+   gratuitos não oficiais, que podem parar de funcionar). Observação: no plano gratuito
+   do Supabase, projetos sem uso por cerca de uma semana são pausados e a loja deixa de
+   carregar os produtos; confira a regra atual e considere o plano pago em lojas reais.
+
+7) DEPOIS DE ATUALIZAR OS ARQUIVOS NO DOMINIO
+   - Envie TODOS os arquivos da pasta de novo (inclusive dialog.js e config.js).
+   - Se a loja parecer antiga ou travada: aperte Ctrl + F5 (celular: abra em aba anônima) e, na
+     hospedagem, limpe o cache (Netlify: "Clear cache and deploy"; Cloudflare: "Purge Cache").
+   - Os arquivos usam "?v=NÚMERO" (ex.: ?v=29) no index.html e admin.html. A cada atualização grande, aumente
+     esse número em style.css, loja.js e admin.js (nos dois HTML) para o navegador baixar a versão nova.
+   - Para ver erros: F12 > aba Console. Erros em vermelho mostram o que falhou.
+
+
+8) ONDE MUDAR O QUE (mapa rápido do código)
+   Cada arquivo tem um ÍNDICE no topo e títulos de seção. Use Ctrl+F para achar.
+   - Textos, preços, produtos, fotos, WhatsApp: pelo PAINEL (admin.html), sem mexer em código.
+   - Logo, banner e "Desenvolvido por": aba Dev do painel (só com a senha dev).
+   - Quantos produtos aparecem por categoria na home ........ loja.js > seção 2 (HOME_N)
+   - Mensagem que vai para o WhatsApp ....................... loja.js > seção 6 (buildMsg e buildShort)
+   - Botões da página do produto (Colocar no carrinho, Comprar) loja.js > seção 9 (viewProd)
+   - Som e animação do carrinho ............................. loja.js > seção 7 (plop, fly, somMais, somMenos, somLixeira, somClique (também no botão Voltar), somCarrinho, somErro)
+   - Menu do topo ........................................... loja.js > seção 10 (buildNav)
+   - Rodapé ................................................. loja.js > seção 10 (footer)
+   - Botão de modo claro/escuro (sol e lua) ................ loja.js > seção 10b e index.html (id="theme")
+   - Tela de entrada (logo animada) ......................... loja.js > seção 4 e style.css (TELA DE ENTRADA)
+   - Trocar a logo da entrada sem mexer em arquivos ......... aba Dev do painel (admin.js, introCard)
+   - Cores, tamanhos, visual ................................ style.css (títulos em MAIÚSCULAS)
+   - Modo escuro ............................................ style.css (final do arquivo, MODO ESCURO)
+   - Abas e telas do painel ................................. admin.js > seção 3 (TABS) e admin.html
+   - Aviso sonoro de pedido novo ............................ admin.js > seção 8b (beep, intervalo de 8000 ms)
+   - Som de erro (dado errado) .............................. loja.js seção 7 e admin.js seção 8b (somErro)
+   - Sons do painel (entrar, iniciar atendimento, entregue, cancelar) admin.js seção 8b (somEntrar, somAtender, somEntregueClique, somCancelarClique, somConcluido, somCancelado)
+   - Olhinho da senha no login do painel .................... admin.js (olhinho da senha) e style.css (final do arquivo)
+   - Área dev (criar/excluir donos) .......................... admin.js seção 10; função do Supabase: funcao-dev-donos.ts (FORA da pasta do site); slug em DEV_FN
+   - Conexão com o Supabase ................................. config.js
+   - Tabelas e regras de segurança do banco ................. banco-de-dados.sql
+
+
+9) ÁREA DEV: CRIAR, EXCLUIR E TROCAR SENHA DE DONOS DENTRO DO PAINEL (sem abrir o Supabase)
+   Fica atrás de uma função do Supabase, porque a chave secreta não pode ficar no site.
+   Faça uma vez em cada loja (cada loja tem seu Supabase):
+   a. Abra o arquivo funcao-dev-donos.ts (ele NÃO vem na pasta do site; NUNCA envie para a hospedagem,
+      porque tem a sua senha dev). Troque a linha DEV_PASSWORD por uma senha longa só sua.
+   b. Supabase > Edge Functions > criar uma nova função, colar o código do arquivo e publicar (Deploy).
+      ATENÇÃO: o endereço da função usa o "slug" automático (ex.: bright-responder), mesmo que você mude o nome.
+      Veja o slug na URL em Settings da função e coloque em admin.js (constante DEV_FN, seção 10).
+   c. Nas configurações dessa função, deixe DESLIGADA a opção "Verify JWT" (a senha dev já é conferida
+      dentro da função).
+   d. Entre no painel com um dono. A aba "Dev" fica sempre ao lado de Configurações. Digite a senha dev.
+   e. Na aba Dev: Adicionar (e-mail + senha), Nova senha, Excluir. A lista mostra "Já entrou" ou
+      "Aguardando" (quando o dono ainda não fez o primeiro login). O único dono não pode ser excluído:
+      adicione o novo primeiro e depois exclua o antigo.
+   Os donos também enxergam a aba, mas sem a senha dev nada funciona. Use uma senha dev bem longa.
