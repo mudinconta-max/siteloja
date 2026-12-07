@@ -448,9 +448,29 @@ function beep() {
     if (c.state === "running") go(); else c.resume().then(go).catch(() => {});
   } catch (e) {}
 }
+/* Cartão de aviso de PEDIDO NOVO (aparece no topo, some sozinho em 9 segundos ou ao tocar no X) */
+const ont = h("div", { class: "ont", role: "status", "aria-live": "polite" });
+document.body.append(ont);
+let ontT = 0;
+function hideOrderToast() { ont.classList.remove("on"); clearTimeout(ontT); }
+function showOrderToast(list) {
+  const um = list.length === 1, o = list[0];
+  ont.textContent = "";
+  ont.append(
+    h("span", { class: "ont-ic", "aria-hidden": "true" }, h("i", {})),
+    h("div", { class: "ont-tx" },
+      h("b", {}, um ? "Novo pedido!" : list.length + " novos pedidos!"),
+      um ? h("div", { class: "ont-cd" }, h("span", { class: "ont-code" }, o.code), h("span", {}, o.customer_name)) : h("div", { class: "ont-cd" }, h("span", {}, "Toque em Ver para abrir a lista")),
+      um ? h("div", { class: "ont-tt" }, "Total " + brl(o.total)) : null,
+      h("button", { type: "button", class: "ont-go", onclick: () => { hideOrderToast(); openTab("orders"); window.scrollTo({ top: 0, behavior: "smooth" }); } }, um ? "Ver pedido" : "Ver pedidos")),
+    h("button", { type: "button", class: "ont-x", "aria-label": "Fechar aviso", onclick: hideOrderToast }, "×"),
+    h("span", { class: "ont-bar", "aria-hidden": "true" }));
+  ont.classList.remove("on"); void ont.offsetWidth; ont.classList.add("on");
+  clearTimeout(ontT); ontT = setTimeout(hideOrderToast, 9000);
+}
 function notifyNew(list) {
   beep();
-  showToast(list.length === 1 ? "Novo pedido: " + list[0].code + " — " + list[0].customer_name : list.length + " novos pedidos");
+  showOrderToast(list);
   if (document.hidden) document.title = "" + "\u{1F514}" + " Pedido novo — " + TITLE0;
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = TITLE0; });
