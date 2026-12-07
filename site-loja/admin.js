@@ -384,7 +384,7 @@ function audioOn() {
   try {
     const A = window.AudioContext || window.webkitAudioContext;
     if (!A) return null;
-    if (!ac) ac = new A();
+    if (!ac) ac = new A({ latencyHint: "interactive" });
     if (ac.state === "suspended") ac.resume();
     return ac;
   } catch (e) { return null; }
@@ -690,3 +690,6 @@ function renderDev() {
    11. INICIALIZAÇÃO
    ============================================================ */
 (async () => { const { data } = await db.auth.getSession(); await route(data.session); })();
+
+/* faz o :active (efeito ao tocar) responder na hora no iPhone */
+document.addEventListener("touchstart", () => {}, { passive: true });
