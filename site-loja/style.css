@@ -461,3 +461,65 @@ html[data-theme="dark"] .pk{background:#121212}
 .btn:active,.vt:active,.gw:active,.szb:active,.cbtn:active,.bk:active,.cd:active{transform:scale(.97)!important;transition:transform .05s ease!important}
 }
 a,button,.cd{-webkit-tap-highlight-color:transparent}
+
+/* Senha: esconde o olhinho do próprio navegador (Edge) para não aparecer dois */
+input[type="password"]::-ms-reveal,input[type="password"]::-ms-clear{display:none}
+
+/* ============================================================
+   AVISO DE PEDIDO NOVO (painel do dono)
+   ============================================================ */
+.ont{position:fixed;top:84px;right:16px;width:min(380px,calc(100vw - 32px));z-index:90;display:flex;gap:14px;align-items:flex-start;padding:16px 44px 18px 16px;border-radius:18px;overflow:hidden;
+ background:#fff;color:#111;border:1px solid #e5e5e5;box-shadow:0 18px 40px rgba(0,0,0,.22);
+ opacity:0;visibility:hidden;transform:translateX(28px) scale(.98);pointer-events:none;transition:opacity .3s ease,transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s linear .3s}
+.ont::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:linear-gradient(#34d399,#16a34a)}
+.ont.on{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition-delay:0s}
+.ont-ic{flex:none;position:relative;width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#34d399,#16a34a);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 6px 16px rgba(22,163,74,.45)}
+.ont.on .ont-ic::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #34d399;animation:ontPulse 1.6s ease-out 3}
+.ont-ic i{width:24px;height:24px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9'/%3E%3Cpath d='M10.3 21a1.94 1.94 0 0 0 3.4 0'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9'/%3E%3Cpath d='M10.3 21a1.94 1.94 0 0 0 3.4 0'/%3E%3C/svg%3E") center/contain no-repeat}
+.ont-tx{min-width:0;flex:1}
+.ont-tx>b{display:block;font-size:16px;font-weight:700;line-height:1.2}
+.ont-cd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:6px;font-size:13px;font-weight:500;color:#555}
+.ont-code{background:#f0f0f0;color:#111;border-radius:8px;padding:2px 8px;font-weight:700;font-size:12px;letter-spacing:.3px}
+.ont-tt{margin-top:4px;font-size:14px;font-weight:700;color:#15803d}
+.ont-go{margin-top:12px;border:0;border-radius:12px;padding:10px 18px;min-height:40px;background:#111;color:#fff;font-family:inherit;font-size:14px;font-weight:600;line-height:1;cursor:pointer}
+.ont-go:active{transform:scale(.97)}
+.ont-x{position:absolute;top:6px;right:6px;width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:#888;font-size:24px;line-height:1;cursor:pointer}
+.ont-bar{position:absolute;left:5px;right:0;bottom:0;height:3px;background:#16a34a;transform-origin:left;transform:scaleX(1)}
+.ont.on .ont-bar{animation:ontBar 9s linear forwards}
+@keyframes ontBar{to{transform:scaleX(0)}}
+@keyframes ontPulse{from{transform:scale(1);opacity:.9}to{transform:scale(1.7);opacity:0}}
+@media(max-width:640px){.ont{top:76px;right:12px;left:12px;width:auto}}
+@media(prefers-reduced-motion:reduce){.ont,.ont.on{transition:opacity .2s}.ont.on .ont-ic::after,.ont.on .ont-bar{animation:none}}
+@media(prefers-color-scheme:dark){
+html:not([data-theme="light"]) .ont{background:#1c1c1c;color:#fff;border-color:#333;box-shadow:0 18px 40px rgba(0,0,0,.6)}
+html:not([data-theme="light"]) .ont-cd{color:#bbb}
+html:not([data-theme="light"]) .ont-code{background:#2c2c2c;color:#fff}
+html:not([data-theme="light"]) .ont-tt{color:#4ade80}
+html:not([data-theme="light"]) .ont-go{background:#fff;color:#111}
+html:not([data-theme="light"]) .ont-x{color:#aaa}
+}
+html[data-theme="dark"] .ont{background:#1c1c1c;color:#fff;border-color:#333;box-shadow:0 18px 40px rgba(0,0,0,.6)}
+html[data-theme="dark"] .ont-cd{color:#bbb}
+html[data-theme="dark"] .ont-code{background:#2c2c2c;color:#fff}
+html[data-theme="dark"] .ont-tt{color:#4ade80}
+html[data-theme="dark"] .ont-go{background:#fff;color:#111}
+html[data-theme="dark"] .ont-x{color:#aaa}
+
+/* Botão Remover do carrinho: lixeira desenhada (fina, vermelha), sem emoji */
+.btn.dl{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn .ti{flex:none;width:18px;height:18px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6'/%3E%3Cpath d='M10 11v6M14 11v6'/%3E%3Cpath d='M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6'/%3E%3Cpath d='M10 11v6M14 11v6'/%3E%3Cpath d='M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2'/%3E%3C/svg%3E") center/contain no-repeat}
+
+/* Visual mais compacto: ícones do topo, botão Voltar e lixeira (só o desenho, sem a palavra Remover) */
+.ic{gap:6px}
+.ic a,.ic button{padding:6px}
+.ic svg,.mn svg,.tg svg{width:22px;height:22px}
+.bd{top:-3px;right:-5px;font-size:10px;padding:1px 5px}
+.bk{gap:6px;padding:6px 14px 6px 10px;font-size:13px;margin:14px 0 8px;border-width:1.5px;min-height:0}
+.bk svg{width:16px;height:16px}
+@media(max-width:640px){.bk{min-height:36px}}
+.btn.dl{padding:0 12px;min-width:44px;gap:0}
+.btn.dl .ti{width:20px;height:20px}
+
+/* Lixeira do carrinho: separada dos botões − e +, no canto direito da linha */
+.row .r .btn.dl{margin-left:auto}
+@media(min-width:641px){.row .r .btn.dl{margin-left:16px}}
