@@ -41,7 +41,7 @@ const picksOf = (i) => i.picks || (i.size ? [{ part: "", size: i.size }] : []);
 const picksTxt = (i) => picksOf(i).map((k) => (k.part ? k.part + ": " : "") + k.size).join(" | ");
 const chips = (p) => { const ps = partsOf(p); return ps.length > 1 ? ps.map((x) => x.name) : (ps[0] ? ps[0].sizes : []); };
 const card = (p) => h("a", { class: "cd", href: "#p=" + p.id },
-  h("div", { class: "im" }, p.image_urls[0] ? h("img", { src: p.image_urls[0], alt: p.name, loading: "lazy" }) : "Sem foto"),
+  h("div", { class: "im" }, p.image_urls[0] ? h("img", { src: p.image_urls[0], alt: p.name, loading: "lazy", decoding: "async" }) : "Sem foto"),
   h("div", { class: "in" }, h("p", {}, p.name), p.old_price ? h("s", {}, brl(p.old_price)) : null, h("strong", {}, brl(p.price)),
     h("div", { class: "sz" }, chips(p).map((s) => h("span", {}, s)))));
 /* Cartão "Ver mais" (aparece no fim da fila quando a categoria tem mais produtos que HOME_N) */
@@ -57,14 +57,20 @@ const brandNode = (cls, style) => {
    ============================================================ */
 /* A animação em si é iniciada no index.html (script logo abaixo de #intro) para começar na hora.
    Aqui só guardamos, para o próximo acesso, a logo da entrada que o dev enviou pela aba Dev (pasta "intro" das fotos). */
-const intro = window.LojaIntro || { close() {}, finish() {} };
+const intro = window.LojaIntro || { close() {}, finish() {}, setUrl() {}, none() {} };
 (async function guardaLogoEntrada() {
   try {
     const r = await db.storage.from("product-images").list("intro", { limit: 100, sortBy: { column: "created_at", order: "desc" } });
     const f = r && r.data && r.data.find((x) => /\.(png|jpe?g|webp)$/i.test(x.name || ""));
-    if (f) localStorage.setItem("lojaintrourl", db.storage.from("product-images").getPublicUrl("intro/" + f.name).data.publicUrl);
-    else localStorage.removeItem("lojaintrourl");
-  } catch (e) {}
+    if (f) {
+      const u = db.storage.from("product-images").getPublicUrl("intro/" + f.name).data.publicUrl;
+      try { localStorage.setItem("lojaintrourl", u); } catch (e) {}
+      intro.setUrl(u); /* primeira visita: mostra a logo agora; nas outras, ela já aparece do aparelho */
+    } else {
+      try { localStorage.removeItem("lojaintrourl"); } catch (e) {}
+      intro.none();
+    }
+  } catch (e) { intro.none(); }
 })();
 /* ============================================================
    5. BOTÃO VOLTAR
@@ -84,7 +90,7 @@ const EM = { bag: "\u{1F6CD}\uFE0F", tag: "\u{1F516}", user: "\u{1F464}", clock:
 const fx = (s) => [...s].map((ch) => { const c = ch.charCodeAt(0); return c >= 65 && c <= 90 ? String.fromCodePoint(0x1D400 + c - 65) : c >= 97 && c <= 122 ? String.fromCodePoint(0x1D41A + c - 97) : c >= 48 && c <= 57 ? String.fromCodePoint(0x1D7CE + c - 48) : ch; }).join("");
 const clean = (s) => String(s).replace(/[*_~`]/g, "").trim();
 function orderCode() {
-  const pre = ((cfg.store_name || "PED").trim().split(/\s+/)[0].replace(/[^A-Za-z0-9]/g, "").slice(0, 4) || "PED").toUpperCase();
+  const pre = "P9"; /* prefixo fixo do código do pedido (igual em todas as lojas) */
   const d = new Date(), dm = String(d.getDate()).padStart(2, "0") + String(d.getMonth() + 1).padStart(2, "0");
   const al = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = new Uint32Array(4);
   crypto.getRandomValues(r);
@@ -142,7 +148,7 @@ function audioOn() {
   try {
     const A = window.AudioContext || window.webkitAudioContext;
     if (!A) return null;
-    if (!ac) ac = new A();
+    if (!ac) ac = new A({ latencyHint: "interactive" });
     if (ac.state === "suspended") ac.resume();
     return ac;
   } catch (e) { return null; }
@@ -196,9 +202,19 @@ function somLixeira() {
    tamanhos, botões do WhatsApp, botões de contato, links do rodapé e botões das janelas de aviso.
    Para tirar o som, apague este bloco; para mudar o volume, mexa no 0.12 */
 function somClique() { const c = audioOn(); if (c) try { tom(c, 0, 700, 520, 0.06, "sine", 0.12); } catch (e) {} }
-document.addEventListener("click", (e) => {
-  if ((e.composedPath ? e.composedPath() : []).some((n) => n.matches && n.matches("#nav a, #nav button, #mn, #theme, a.cd, a.vt, .szb, .gw, a.cbtn, .ft a, .dbtn button"))) somClique();
+const SOM_RAPIDO = "#mn, #theme, .szb, .dbtn button, #nav button";
+let somRapidoEm = 0;
+document.addEventListener("pointerdown", (e) => {
+  const t = e.target;
+  if (t && t.closest && t.closest(SOM_RAPIDO) && ac && ac.state === "running") { somRapidoEm = Date.now(); somClique(); }
 }, { passive: true });
+document.addEventListener("click", (e) => {
+  const rapido = (e.composedPath ? e.composedPath() : []).some((n) => n.matches && n.matches(SOM_RAPIDO));
+  if (rapido && Date.now() - somRapidoEm < 800) return; /* já tocou ao encostar */
+  if ((e.composedPath ? e.composedPath() : []).some((n) => n.matches && n.matches(SOM_RAPIDO + ", #nav a, a.cd, a.vt, .gw, a.cbtn, .ft a"))) somClique();
+}, { passive: true });
+/* faz o :active (efeito ao tocar) responder na hora no iPhone */
+document.addEventListener("touchstart", () => {}, { passive: true });
 
 /* Sons do ícone do carrinho (próprio) e do ícone do dono (clique normal). O botão Voltar também usa o clique normal (somClique). */
 function somCarrinho() { const c = audioOn(); if (c) try { tom(c, 0, 1000, 1000, 0.12, "sine", 0.2); tom(c, 0.09, 1500, 1500, 0.2, "sine", 0.2); } catch (e) {} }
@@ -235,7 +251,7 @@ const chg = (ix, d) => {
    9. TELAS DO SITE: viewHome, viewCat, viewProd (botões do produto), viewCart, viewOfertas, viewSobre, viewContato
    ============================================================ */
 function viewHome(m) {
-  m.append(cfg.banner_url ? h("img", { class: "bn", src: cfg.banner_url, alt: cfg.store_name || "Banner" })
+  m.append(cfg.banner_url ? h("img", { class: "bn", src: cfg.banner_url, alt: cfg.store_name || "Banner", decoding: "async" })
     : h("div", { class: "ban" }, h("b", {}, (cfg.store_name || "").trim().split(/\s+/)[0] || ""), h("span", {}, (cfg.store_name || "").trim().split(/\s+/).slice(1).join(" ").toUpperCase())));
   const q = h("input", { type: "text", class: "sr", placeholder: "Buscar produtos...", "aria-label": "Buscar produtos" });
   const res = h("div", {});
