@@ -150,8 +150,11 @@ function renderCats() {
     const dn = btn("▼", "", () => move(i, 1), "Descer " + c.name); dn.disabled = i === cats.length - 1;
     const ck = h("input", { type: "checkbox" }); ck.checked = c.visible;
     ck.addEventListener("change", () => run(db.from("categories").update({ visible: ck.checked }).eq("id", c.id)));
+    const n = prods.filter((p) => p.category_id === c.id).length;
     list.append(h("div", { class: "row" + (c.visible ? "" : " off") },
-      h("div", { class: "l" }, h("div", { class: "mv" }, up, dn), h("b", {}, c.name), c.is_promo ? h("span", { class: "tag" }, "Promoção") : null),
+      h("div", { class: "l" }, h("div", { class: "mv" }, up, dn),
+        h("div", { class: "nm" }, h("b", {}, c.name), h("span", { class: "cnt" }, n + (n === 1 ? " produto" : " produtos"))),
+        c.is_promo ? h("span", { class: "tag promo" }, "Promoção") : null, c.visible ? null : h("span", { class: "tag" }, "Oculta")),
       h("div", { class: "r" }, h("label", { class: "ck", style: "margin:0;font-size:13px" }, ck, "Visível"),
         btn("Editar", "sec", () => askText("Renomear categoria", "Novo nome da categoria", c.name).then((n) => { if (n && n.trim() && n.trim() !== c.name) run(db.from("categories").update({ name: n.trim() }).eq("id", c.id)); })),
         btn("Excluir", "sec del", () => (somCancelarClique(), askConfirm("Excluir categoria", 'Excluir "' + c.name + '"? Os produtos dentro dela também serão excluídos.', "Excluir", true).then((ok) => { if (ok) { somCancelado(); run(db.from("categories").delete().eq("id", c.id)); } }))))));
@@ -215,30 +218,50 @@ async function up(file, keep) {
    6. PRODUTOS (lista, editar, formulário, fotos do produto)
    ============================================================ */
 /* Produtos */
+/* Busca de produtos: por nome do produto OU nome da categoria (sem diferença de maiúscula/acento: "calca" acha "Calças") */
+const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 function renderProds() {
-  const l = $("plist");
+  const l = $("plist"), pq = $("psearch").value, t = norm(pq), busca = !!t;
+  let achou = 0;
   l.textContent = "";
+  /* atalhos: um botão por categoria (toque para filtrar) */
+  const chips = $("pschips"); chips.textContent = "";
+  if (cats.length) {
+    chips.append(h("button", { type: "button", class: "chip" + (busca ? "" : " on"), onclick: () => setBusca("") }, "Todos"));
+    cats.forEach((c) => chips.append(h("button", { type: "button", class: "chip" + (busca && norm(c.name) === t ? " on" : ""), onclick: () => setBusca(c.name) }, c.name)));
+  }
+  $("psclear").hidden = !busca;
   if (!prods.length) l.append(h("p", { class: "sub" }, "Nenhum produto ainda."));
   cats.forEach((c, ci) => {
-    const same = prods.filter((p) => p.category_id === c.id);
-    const cu = btn("▲", "", () => move(ci, -1), "Subir a categoria " + c.name); cu.disabled = ci === 0;
-    const cd = btn("▼", "", () => move(ci, 1), "Descer a categoria " + c.name); cd.disabled = ci === cats.length - 1;
+    const todos = prods.filter((p) => p.category_id === c.id);
+    const same = busca && !norm(c.name).includes(t) ? todos.filter((p) => norm(p.name).includes(t)) : todos; /* nome da categoria bate: mostra todos dela */
+    if (busca && !same.length) return;
+    achou += same.length;
+    const cu = btn("▲", "", () => move(ci, -1), "Subir a categoria " + c.name); cu.disabled = busca || ci === 0;
+    const cd = btn("▼", "", () => move(ci, 1), "Descer a categoria " + c.name); cd.disabled = busca || ci === cats.length - 1;
     l.append(h("div", { class: "gh2" }, h("div", { class: "mv h" }, cu, cd), h("h3", { class: "gh" }, c.name + " (" + same.length + ")")));
     if (!same.length) { l.append(h("p", { class: "sub", style: "margin:0 0 8px" }, "Nenhum produto nesta categoria.")); return; }
-    same.forEach((p, i) => {
-      const up = btn("▲", "", () => moveProd(c.id, i, -1), "Subir " + p.name); up.disabled = i === 0;
-      const dn = btn("▼", "", () => moveProd(c.id, i, 1), "Descer " + p.name); dn.disabled = i === same.length - 1;
+    same.forEach((p) => {
+      const i = todos.indexOf(p); /* posição real dentro da categoria (a busca não muda a ordem) */
+      const up = btn("▲", "", () => moveProd(c.id, i, -1), "Subir " + p.name); up.disabled = busca || i === 0;
+      const dn = btn("▼", "", () => moveProd(c.id, i, 1), "Descer " + p.name); dn.disabled = busca || i === todos.length - 1;
       const ck = h("input", { type: "checkbox" }); ck.checked = p.visible;
       ck.addEventListener("change", () => run(db.from("products").update({ visible: ck.checked }).eq("id", p.id)));
       l.append(h("div", { class: "row" + (p.visible ? "" : " off") },
         h("div", { class: "l" }, h("div", { class: "mv" }, up, dn), p.image_urls[0] ? h("img", { class: "th", src: p.image_urls[0], alt: "" }) : h("div", { class: "th" }),
-          h("div", {}, h("b", {}, p.name), h("div", { class: "sub", style: "margin:0" }, brl(p.price)))),
+          h("div", { class: "nm" }, h("b", {}, p.name), h("span", { class: "cnt" }, p.old_price ? h("s", {}, brl(p.old_price)) : null, p.old_price ? " " : "", h("strong", {}, brl(p.price)))),
+          p.visible ? null : h("span", { class: "tag" }, "Oculto")),
         h("div", { class: "r" }, h("label", { class: "ck", style: "margin:0;font-size:13px" }, ck, "Visível"),
           btn("Editar", "sec", () => startEdit(p)),
           btn("Excluir", "sec del", () => delProd(p)))));
     });
   });
+  $("psinfo").textContent = busca ? (achou ? achou + (achou === 1 ? " produto encontrado" : " produtos encontrados") : "") : "";
+  if (busca && !achou) l.append(h("p", { class: "sub", style: "grid-column:1/-1" }, 'Nenhum produto ou categoria encontrado para "' + pq.trim() + '". Confira a escrita ou toque em "Todos".'));
 }
+function setBusca(v) { $("psearch").value = v; renderProds(); }
+$("psearch").addEventListener("input", renderProds);
+$("psclear").addEventListener("click", () => { setBusca(""); $("psearch").focus(); });
 async function moveProd(catId, i, d) {
   const same = prods.filter((p) => p.category_id === catId), k = i + d;
   if (k < 0 || k >= same.length) return;
@@ -251,8 +274,14 @@ async function moveProd(catId, i, d) {
   if (f) say("Erro ao mudar a ordem: " + f.error.message);
   await loadAll();
 }
-function resetForm() { editing = null; photos = []; removed = []; renderPhotos(); pieces = [{ name: "", sizes: "" }]; renderPieces(); $("pf").reset(); $("pbtn").textContent = "Adicionar produto"; $("pcancel").hidden = true; }
+function dobra(abrir) { /* celular: o formulário de produto fica recolhido para a lista aparecer primeiro; no PC ele fica sempre visível ao lado */
+  $("pf").classList.toggle("open", !!abrir);
+  $("pnew").textContent = abrir ? "\u2715  Fechar formulário" : "\uFF0B  Novo produto";
+  $("pnew").setAttribute("aria-expanded", abrir ? "true" : "false");
+}
+function resetForm() { dobra(false); $("pfh").textContent = "Novo produto"; editing = null; photos = []; removed = []; renderPhotos(); pieces = [{ name: "", sizes: "" }]; renderPieces(); $("pf").reset(); $("pbtn").textContent = "Adicionar produto"; $("pcancel").hidden = true; }
 function startEdit(p) {
+  dobra(true); $("pfh").textContent = "Editando produto";
   editing = p; photos = p.image_urls.map((url) => ({ url })); removed = []; renderPhotos();
   $("pcat").value = p.category_id; $("pname").value = p.name;
   $("pprice").value = String(p.price).replace(".", ","); $("pold").value = p.old_price != null ? String(p.old_price).replace(".", ",") : "";
@@ -333,6 +362,7 @@ function renderPieces() {
 }
 $("paddpart").addEventListener("click", () => { pieces.push({ name: "", sizes: "" }); renderPieces(); });
 renderPieces();
+$("pnew").addEventListener("click", () => { const abrir = !$("pf").classList.contains("open"); dobra(abrir); if (abrir) $("pf").scrollIntoView({ behavior: "smooth", block: "start" }); });
 $("pcancel").addEventListener("click", () => { resetForm(); say(""); });
 $("pf").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -380,11 +410,20 @@ function showToast(t) {
    ============================================================ */
 /* Celular só toca som se o áudio for liberado por um toque do dono; liberamos no primeiro toque na página */
 let ac = null;
+const VOLUME_GERAL = 2; /* aumenta o volume de TODOS os sons de uma vez (1 = antigo; 2 = bem mais alto; passe de 3 e pode distorcer) */
+function montaSaida(ctx) {
+  try {
+    const lim = ctx.createDynamicsCompressor(); /* limitador: segura os picos para o alto-falante do celular não estourar */
+    lim.threshold.value = -8; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.12;
+    const mestre = ctx.createGain(); mestre.gain.value = VOLUME_GERAL;
+    mestre.connect(lim); lim.connect(ctx.destination); ctx.saida = mestre;
+  } catch (e) {}
+}
 function audioOn() {
   try {
     const A = window.AudioContext || window.webkitAudioContext;
     if (!A) return null;
-    if (!ac) ac = new A({ latencyHint: "interactive" });
+    if (!ac) { ac = new A({ latencyHint: "interactive" }); montaSaida(ac); }
     if (ac.state === "suspended") ac.resume();
     return ac;
   } catch (e) { return null; }
@@ -398,7 +437,7 @@ function somErro() {
     [[0, 230, 170, 0.12], [0.14, 200, 130, 0.18]].forEach(([t0, f1, f2, d]) => {
       const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + t0;
       o.type = "square"; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + d);
-      o.connect(g); g.connect(c.destination);
+      o.connect(g); g.connect((c.saida || c.destination));
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.1, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
       o.start(t); o.stop(t + d + 0.02);
     });
@@ -409,7 +448,7 @@ function somErro() {
 function tom(c, t0, f1, f2, dur, tipo, vol) {
   const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + t0;
   o.type = tipo; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
-  o.connect(g); g.connect(c.destination);
+  o.connect(g); g.connect((c.saida || c.destination));
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.start(t); o.stop(t + dur + 0.02);
 }
@@ -434,17 +473,24 @@ document.addEventListener("click", (e) => {
   if (!somNoClique && (e.composedPath ? e.composedPath() : []).some((n) => n.matches && n.matches("button, label.btn, label.ck"))) somToque();
 }, { passive: true });
 const somCancelado = () => som((c) => { tom(c, 0, 420, 140, 0.22, "triangle", 0.26); tom(c, 0.12, 260, 90, 0.2, "triangle", 0.18); });
+/* Toque de PEDIDO NOVO (som próprio, diferente de todos os outros do site): um arpejo ascendente de sino (sol, dó, mi, sol)
+   que termina numa nota longa e brilhante, e se repete uma vez mais baixinho para quem não ouviu da primeira.
+   Para mudar o volume, mexa no 0.3; para tocar só uma vez, apague a linha do "2º toque". */
 function beep() {
   try {
     const c = audioOn(); if (!c) return;
-    const go = () => [880, 1175].forEach((f, i) => {
-      const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.18;
-      o.frequency.value = f; o.connect(g); g.connect(c.destination);
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-      o.start(t); o.stop(t + 0.18);
-    });
+    const sinoNota = (t0, f, dur, vol) => {
+      [[1, 1, dur], [2, 0.28, dur * 0.55], [3.01, 0.1, dur * 0.3]].forEach(([m, v, d]) => {
+        const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + t0;
+        o.type = "sine"; o.frequency.value = f * m; o.connect(g); g.connect((c.saida || c.destination));
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol * v, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        o.start(t); o.stop(t + d + 0.03);
+      });
+    };
+    const toque = (t0, vol) => { [[0, 784, 0.22], [0.11, 1047, 0.22], [0.22, 1319, 0.24], [0.36, 1568, 0.95]].forEach(([dt, f, d]) => sinoNota(t0 + dt, f, d, vol)); };
+    const go = () => { toque(0, 0.3); toque(1.3, 0.18); /* 2º toque, mais baixo */ };
     if (c.state === "running") go(); else c.resume().then(go).catch(() => {});
   } catch (e) {}
 }
@@ -459,10 +505,11 @@ function showOrderToast(list) {
   ont.append(
     h("span", { class: "ont-ic", "aria-hidden": "true" }, h("i", {})),
     h("div", { class: "ont-tx" },
-      h("b", {}, um ? "Novo pedido!" : list.length + " novos pedidos!"),
-      um ? h("div", { class: "ont-cd" }, h("span", { class: "ont-code" }, o.code), h("span", {}, o.customer_name)) : h("div", { class: "ont-cd" }, h("span", {}, "Toque em Ver para abrir a lista")),
-      um ? h("div", { class: "ont-tt" }, "Total " + brl(o.total)) : null,
-      h("button", { type: "button", class: "ont-go", onclick: () => { hideOrderToast(); openTab("orders"); window.scrollTo({ top: 0, behavior: "smooth" }); } }, um ? "Ver pedido" : "Ver pedidos")),
+      h("b", {}, um ? "Novo pedido" : list.length + " novos pedidos"),
+      um ? h("div", { class: "ont-cd" }, h("span", { class: "ont-code" }, o.code), h("span", {}, o.customer_name)) : h("div", { class: "ont-cd" }, h("span", {}, "Chegaram agora, veja a lista")),
+      h("div", { class: "ont-ft" },
+        um ? h("span", { class: "ont-tt" }, brl(o.total)) : null,
+        h("button", { type: "button", class: "ont-go", onclick: () => { hideOrderToast(); openTab("orders"); window.scrollTo({ top: 0, behavior: "smooth" }); } }, um ? "Ver pedido" : "Ver pedidos"))),
     h("button", { type: "button", class: "ont-x", "aria-label": "Fechar aviso", onclick: hideOrderToast }, "×"),
     h("span", { class: "ont-bar", "aria-hidden": "true" }));
   ont.classList.remove("on"); void ont.offsetWidth; ont.classList.add("on");
@@ -492,19 +539,24 @@ async function loadOrders(silent) {
   if (novos.length) notifyNew(novos);
 }
 setInterval(() => { if (!$("panel").hidden) loadOrders(true); }, 8000);
+let ofil = "todos"; /* filtro de status: todos | novo | atendido */
 function renderOrders() {
   const box = $("olist");
   box.textContent = "";
-  const nn = orders.filter((o) => o.status === "novo").length;
+  const cont = (st) => orders.filter((o) => o.status === st).length, nn = cont("novo");
   document.querySelector('[data-tab="orders"]').textContent = nn ? "Pedidos (" + nn + ")" : "Pedidos";
+  const chips = $("ochips"); chips.textContent = "";
+  [["todos", "Todos", orders.length], ["novo", "Novos", nn], ["atendido", "Em atendimento", cont("atendido")]].forEach(([k, t, n]) =>
+    chips.append(h("button", { type: "button", class: "chip" + (ofil === k ? " on" : ""), onclick: () => { ofil = k; renderOrders(); } }, t + " (" + n + ")")));
   const q = $("osearch").value.trim().toLowerCase();
-  const list = orders.filter((o) => !q || o.code.toLowerCase().includes(q) || o.customer_name.toLowerCase().includes(q));
-  if (!list.length) { box.append(h("p", { class: "sub" }, orders.length ? "Nenhum pedido encontrado." : "Nenhum pedido ainda.")); return; }
+  const list = orders.filter((o) => (ofil === "todos" || o.status === ofil) && (!q || o.code.toLowerCase().includes(q) || o.customer_name.toLowerCase().includes(q)));
+  $("oinfo").textContent = q || ofil !== "todos" ? list.length + (list.length === 1 ? " pedido" : " pedidos") : "";
+  if (!list.length) { box.append(h("div", { class: "vazio" }, orders.length ? "Nenhum pedido encontrado." : "Nenhum pedido ainda. Quando um cliente finalizar a compra, ele aparece aqui.")); return; }
   list.forEach((o) => {
     const open = openOrder === o.id;
     box.append(h("div", { class: "row" + (o.status === "cancelado" ? " off" : "") + (open ? " opn" : "") },
-      h("div", { class: "l" }, h("div", {}, h("b", {}, o.code), h("div", { class: "sub", style: "margin:0" }, fmtDate(o.created_at) + " · " + o.customer_name)), h("span", { class: "tag" }, ST[o.status] || o.status)),
-      h("div", { class: "r" }, h("b", {}, brl(o.total)), btn(open ? "Fechar" : "Ver pedido", "sec", () => { openOrder = open ? null : o.id; renderOrders(); }))));
+      h("div", { class: "l" }, h("div", { class: "nm" }, h("b", {}, o.code), h("span", { class: "cnt" }, fmtDate(o.created_at) + " · " + o.customer_name)), h("span", { class: "tag st-" + o.status }, ST[o.status] || o.status)),
+      h("div", { class: "r" }, h("b", { class: "tot2" }, brl(o.total)), btn(open ? "Fechar" : "Ver pedido", "sec", () => { openOrder = open ? null : o.id; renderOrders(); }))));
     if (open) box.append(orderDetail(o));
   });
 }
@@ -517,7 +569,7 @@ function orderDetail(o) {
     i.img ? h("img", { class: "th", src: i.img, alt: "" }) : h("div", { class: "th" }),
     h("div", {}, h("b", {}, i.name), ...(i.picks || []).map((k) => h("div", { class: "sub", style: "margin:0" }, (k.part || "Tamanho") + ": " + k.size)),
       h("div", { class: "sub", style: "margin:0" }, "Qtd: " + i.qty + " · " + brl(i.price * i.qty))))));
-  d.append(h("div", { style: "font-weight:700;margin:12px 0" }, "Total: " + brl(o.total)));
+  d.append(h("div", { class: "otot" }, h("span", {}, "Total do pedido"), h("strong", {}, brl(o.total))));
   const b = h("div", { class: "r", style: "flex-wrap:wrap" });
   if (o.status !== "atendido") b.append(btn("Iniciar atendimento", "sec", () => { somAtender(); run(db.from("orders").update({ status: "atendido" }).eq("id", o.id)); }));
   b.append(btn("Entregue", "", () => { somEntregueClique(); finishOrder(o, "Pedido entregue", "Marcar o pedido " + o.code + " como entregue? Ele sai da lista e não fica no histórico.", "Entregue", false); }));
@@ -671,39 +723,59 @@ function introCard() {
     prev, file,
     h("div", { style: "display:flex;gap:10px;flex-wrap:wrap;margin-top:12px" }, btn("Escolher imagem", "sec", () => { somToque(); file.click(); }), save, reset));
 }
+/* Ícones e cabeçalhos dos blocos da aba Dev */
+const DVI = {
+  users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.5a3 3 0 0 1 0 5.5M18 14.5c2 .7 3.2 2.6 3.2 5.5"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  code: '<path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/>',
+  play: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/>',
+};
+const dvIc = (k) => { const s = h("span", { class: "dvi", "aria-hidden": "true" }); s.innerHTML = '<svg viewBox="0 0 24 24">' + DVI[k] + "</svg>"; return s; };
+const dvHead = (k, t, sub) => h("div", { class: "dvh" }, dvIc(k), h("div", {}, h("h2", {}, t), h("p", {}, sub)));
 function renderDev() {
   const box = $("dev");
   box.textContent = "";
   $("cfApar").hidden = !devPass; $("cfRod").hidden = !devPass; /* logo, banner e rodapé só aparecem depois da senha dev */
   if (!devPass) {
     const pw = h("input", { type: "password", id: "devpw", autocomplete: "off", placeholder: "Senha dev", "aria-label": "Senha dev" });
-    box.append(h("div", { style: "margin-bottom:12px" }, devVoltar()));
-    box.append(h("form", { class: "add", onsubmit: async (e) => {
-      e.preventDefault();
-      say(""); devPass = pw.value;
-      try { await devLoad(); somDevEntrar(); } catch (x) { devPass = ""; renderDev(); say(x.message); }
-    } }, h("label", { for: "devpw", style: "margin-top:0" }, "Área do desenvolvedor"), pw, h("button", { class: "btn", type: "submit", style: "margin-top:12px" }, "Entrar")));
+    box.append(h("div", { class: "dvlogin" },
+      h("div", { style: "margin-bottom:14px" }, devVoltar()),
+      h("form", { class: "dvs", onsubmit: async (e) => {
+        e.preventDefault();
+        say(""); devPass = pw.value;
+        try { await devLoad(); somDevEntrar(); } catch (x) { devPass = ""; renderDev(); say(x.message); }
+      } }, dvHead("lock", "Área do desenvolvedor", "Acesso restrito. Digite a senha dev para continuar."),
+        h("label", { for: "devpw", style: "margin-top:4px" }, "Senha dev"), pw,
+        h("button", { class: "btn", type: "submit", style: "margin-top:14px;width:100%" }, "Entrar"))));
     return;
   }
   const em = h("input", { type: "email", id: "devemail", placeholder: "E-mail do novo dono", required: "", autocomplete: "off" });
   const sn = h("input", { type: "text", id: "devsenha", placeholder: "Senha do novo dono (mínimo 8 caracteres)", minlength: "8", required: "", autocomplete: "off" });
-  box.append(h("div", { class: "top" }, h("div", { style: "display:flex;gap:12px;align-items:center;flex-wrap:wrap" }, devVoltar(), h("p", { class: "sub", style: "margin:0" }, "Quem pode entrar no painel desta loja.")),
-    btn("Sair da área dev", "sec", () => { somSair(); devPass = ""; devOwners = []; renderDev(); say(""); })));
-  box.append(h("div", { class: "gh" }, "Donos desta loja"));
-  box.append(h("form", { class: "add", onsubmit: (e) => {
-    e.preventDefault();
-    devRun(async () => { await devCall("add", { email: em.value.trim(), ownerPassword: sn.value }); em.value = ""; sn.value = ""; }, "Dono adicionado. Passe o e-mail e a senha para ele.", somAdicionado);
-  } }, h("label", { for: "devemail", style: "margin-top:0" }, "Adicionar dono"), em, sn, h("button", { class: "btn", type: "submit", style: "margin-top:12px" }, "Adicionar")));
-  if (!devOwners.length) box.append(h("p", { class: "sub" }, "Nenhum dono cadastrado."));
-  devOwners.forEach((o) => box.append(h("div", { class: "row" },
-    h("div", { class: "l" }, h("div", {}, h("b", {}, o.email || "(sem e-mail)"),
-      h("div", { class: "sub", style: "margin:0" }, o.last_sign_in_at ? "Último acesso: " + fmtDate(o.last_sign_in_at) : "Ainda não entrou")),
-      h("span", { class: "tag" }, o.last_sign_in_at ? "Já entrou" : "Aguardando")),
+  /* barra do topo */
+  box.append(h("div", { class: "dvbar" },
+    dvIc("code"),
+    h("div", { class: "dvt" }, h("h2", {}, "Área do desenvolvedor"), h("p", {}, "Donos, logo, banner, entrada e rodapé desta loja.")),
+    h("div", { class: "dvb" }, devVoltar(), btn("Sair da área dev", "sec", () => { somSair(); devPass = ""; devOwners = []; renderDev(); say(""); }))));
+  /* donos */
+  const lista = h("div", { class: "dvlist" });
+  if (!devOwners.length) lista.append(h("p", { class: "sub", style: "margin:0" }, "Nenhum dono cadastrado."));
+  devOwners.forEach((o) => lista.append(h("div", { class: "row" },
+    h("div", { class: "l" }, h("span", { class: "av", "aria-hidden": "true" }, ((o.email || "?").trim()[0] || "?").toUpperCase()),
+      h("div", { class: "nm" }, h("b", {}, o.email || "(sem e-mail)"),
+        h("span", { class: "cnt" }, o.last_sign_in_at ? "Último acesso: " + fmtDate(o.last_sign_in_at) : "Ainda não entrou")),
+      h("span", { class: "tag " + (o.last_sign_in_at ? "okk" : "aguarda") }, o.last_sign_in_at ? "Já entrou" : "Aguardando")),
     h("div", { class: "r" },
       btn("Nova senha", "sec", () => (somToque(), askText("Nova senha", "Nova senha para " + o.email + " (mínimo 8 caracteres)", "").then((p) => { if (p && p.trim()) devRun(() => devCall("password", { user_id: o.user_id, ownerPassword: p.trim() }), "Senha trocada.", somChave); }))),
       btn("Excluir", "sec del", () => (somCancelarClique(), askConfirm("Excluir acesso", 'Excluir o acesso de "' + o.email + '"? Esse e-mail não poderá mais entrar no painel.', "Excluir", true).then((ok) => { if (ok) { somCancelado(); devRun(() => devCall("remove", { user_id: o.user_id }), "Acesso excluído."); } })))))));
-  box.append(h("div", { class: "gh" }, "Entrada do site"));
-  box.append(introCard());
+  box.append(h("section", { class: "dvs dv-owners" },
+    dvHead("users", "Donos desta loja", devOwners.length ? devOwners.length + (devOwners.length === 1 ? " pessoa pode" : " pessoas podem") + " entrar no painel." : "Quem pode entrar no painel desta loja."),
+    h("form", { class: "dvadd", onsubmit: (e) => {
+      e.preventDefault();
+      devRun(async () => { await devCall("add", { email: em.value.trim(), ownerPassword: sn.value }); em.value = ""; sn.value = ""; }, "Dono adicionado. Passe o e-mail e a senha para ele.", somAdicionado);
+    } }, h("label", { for: "devemail", style: "margin-top:0" }, "Adicionar dono"), em, sn, h("button", { class: "btn", type: "submit", style: "margin-top:12px;width:100%" }, "Adicionar dono")),
+    lista));
+  /* entrada do site */
+  box.append(h("section", { class: "dvs dv-intro" }, dvHead("play", "Entrada do site", "Animação da logo que aparece ao abrir a loja."), introCard()));
 }
 
 /* ============================================================
