@@ -144,11 +144,20 @@ async function checkout(items, name, fromCart) {
    ============================================================ */
 /* Som e animação do carrinho (o áudio é liberado no primeiro toque, exigência do celular) */
 let ac = null;
+const VOLUME_GERAL = 2; /* aumenta o volume de TODOS os sons de uma vez (1 = antigo; 2 = bem mais alto; passe de 3 e pode distorcer) */
+function montaSaida(ctx) {
+  try {
+    const lim = ctx.createDynamicsCompressor(); /* limitador: segura os picos para o alto-falante do celular não estourar */
+    lim.threshold.value = -8; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.12;
+    const mestre = ctx.createGain(); mestre.gain.value = VOLUME_GERAL;
+    mestre.connect(lim); lim.connect(ctx.destination); ctx.saida = mestre;
+  } catch (e) {}
+}
 function audioOn() {
   try {
     const A = window.AudioContext || window.webkitAudioContext;
     if (!A) return null;
-    if (!ac) ac = new A({ latencyHint: "interactive" });
+    if (!ac) { ac = new A({ latencyHint: "interactive" }); montaSaida(ac); }
     if (ac.state === "suspended") ac.resume();
     return ac;
   } catch (e) { return null; }
@@ -159,9 +168,26 @@ function plop() {
   try {
     const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
     o.type = "sine"; o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.12);
-    o.connect(g); g.connect(c.destination);
+    o.connect(g); g.connect((c.saida || c.destination));
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
     o.start(t); o.stop(t + 0.22);
+  } catch (e) {}
+}
+/* Sininho: toca quando a miniatura do produto CHEGA no carrinho (som novo, só desse momento).
+   Sino de verdade tem notas "tortas" misturadas (1, 2.76, 5.4) que somem em tempos diferentes; por isso soa limpo e cristalino.
+   Para mudar o volume, mexa no 0.14; para durar menos, diminua o 0.9. */
+function sino() {
+  const c = audioOn(); if (!c) return;
+  try {
+    const t = c.currentTime, mestre = c.createGain();
+    mestre.connect((c.saida || c.destination)); mestre.gain.value = 0.14;
+    [[1, 1, 0.9], [2.76, 0.35, 0.5], [5.4, 0.15, 0.25]].forEach(([mult, vol, dur]) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = "sine"; o.frequency.setValueAtTime(1760 * mult, t);
+      o.connect(g); g.connect(mestre);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.start(t); o.stop(t + dur + 0.05);
+    });
   } catch (e) {}
 }
 let cartAnim = null;
@@ -171,6 +197,7 @@ function fly(from, imgSrc) {
   const cartBtn = $("#cnt") && $("#cnt").parentElement, badge = $("#cnt");
   const reduce = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   const shake = () => {
+    sino();
     try {
       if (badge) badge.textContent = cart.reduce((n, i) => n + i.qty, 0); /* o número sobe só quando a miniatura chega */
       if (!cartBtn || !cartBtn.animate) return;
@@ -190,6 +217,7 @@ function fly(from, imgSrc) {
     if (!from || !cartBtn || !from.getBoundingClientRect || !document.body.animate) { shake(); return; }
     const a = from.getBoundingClientRect(); /* sai do botão "Colocar no carrinho" */
     const b = cartBtn.getBoundingClientRect(), S = Math.round(Math.min(46, Math.max(34, innerWidth * 0.1)));
+    const pc = !!(window.matchMedia && matchMedia("(hover:hover) and (min-width:861px)").matches); /* no PC o trajeto é maior: mais devagar */
     const cx = a.left + a.width / 2, cy = Math.min(Math.max(a.top + a.height / 2, 100), innerHeight - 60);
     const x0 = cx - S / 2, y0 = cy - S / 2, dx = b.left + b.width / 2 - cx, dy = b.top + b.height / 2 - cy;
     const lift = reduce ? 0 : Math.min(150, Math.max(70, Math.abs(dy) * 0.35));
@@ -201,18 +229,18 @@ function fly(from, imgSrc) {
       : [{ transform: "translate(" + x0 + "px," + y0 + "px) scale(.6) rotate(0deg)", opacity: 0.9 },
          { transform: "translate(" + (x0 + dx * 0.4) + "px," + (y0 + dy * 0.4 - lift) + "px) scale(.85) rotate(-10deg)", opacity: 1, offset: 0.4 },
          { transform: "translate(" + (x0 + dx) + "px," + (y0 + dy) + "px) scale(.25) rotate(12deg)", opacity: 0.85 }];
-    const an = el.animate(kf, { duration: reduce ? 450 : 850, easing: "cubic-bezier(.4,0,.2,1)", fill: "both" });
+    const an = el.animate(kf, { duration: reduce ? 450 : (pc ? 1600 : 1200), easing: "cubic-bezier(.4,0,.2,1)", fill: "both" });
     let feito = false;
     const fim = () => { if (feito) return; feito = true; el.remove(); shake(); };
     an.onfinish = fim; an.oncancel = fim;
-    setTimeout(fim, 1500); /* garantia: nunca deixa a miniatura presa na tela */
+    setTimeout(fim, 2600); /* garantia: nunca deixa a miniatura presa na tela */
   } catch (e) { shake(); }
 }
 /* Sons do carrinho: tom() faz um bipe que sobe ou desce; up/down/lixeira usam ele */
 function tom(c, t0, f1, f2, dur, tipo, vol) {
   const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + t0;
   o.type = tipo; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
-  o.connect(g); g.connect(c.destination);
+  o.connect(g); g.connect((c.saida || c.destination));
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.start(t); o.stop(t + dur + 0.02);
 }
@@ -320,33 +348,43 @@ function viewProd(m, id) {
     warn.textContent = ""; return true;
   };
   const item = () => ({ id: p.id, name: p.name, price: p.price, qty: 1, img: p.image_urls[0] || "", picks: ps.map((x, gi) => ({ part: x.name, size: sel[gi] })).filter((k) => k.size) });
-  m.append(h("div", { class: "pv" }, back(), p.image_urls[0] ? h("img", { src: p.image_urls[0], alt: p.name }) : null,
-    h("h1", {}, p.name), p.old_price ? h("s", {}, brl(p.old_price)) : null, h("h2", { style: "margin:4px 0 16px" }, brl(p.price)),
-    groups, warn,
-    h("button", { class: "btn full", type: "button", onclick: (e) => { if (ok()) { const antes = $("#cnt").textContent; add(item()); $("#cnt").textContent = antes; fly(e.currentTarget, p.image_urls[0]); } } }, "Colocar no carrinho"),
-    h("button", { class: "btn sec full", type: "button", onclick: () => { if (ok()) { add(item()); somCarrinho(); location.hash = "carrinho"; } } }, "Comprar"),
-    h("button", { class: "gw", type: "button", onclick: () => { if (ok()) askName().then((nm) => { if (nm && nm.trim()) checkout([item()], nm, false); }); } }, "Finalizar no WhatsApp"),
-    h("h3", {}, "Descrição do produto"), h("p", { class: "sub" }, p.description || "Sem descrição disponível.")));
+  m.append(h("div", { class: "pv" }, back(), h("div", { class: "pvg" },
+    h("div", { class: "pvi" }, p.image_urls[0] ? h("img", { src: p.image_urls[0], alt: p.name }) : null),
+    h("div", { class: "pvt" },
+      h("h1", {}, p.name), p.old_price ? h("s", {}, brl(p.old_price)) : null, h("h2", { style: "margin:4px 0 16px" }, brl(p.price)),
+      groups, warn,
+      h("button", { class: "btn full", type: "button", onclick: (e) => { if (ok()) { const antes = $("#cnt").textContent; add(item()); $("#cnt").textContent = antes; fly(e.currentTarget, p.image_urls[0]); } } }, "Colocar no carrinho"),
+      h("button", { class: "btn sec full", type: "button", onclick: () => { if (ok()) { add(item()); somCarrinho(); location.hash = "carrinho"; } } }, "Comprar"),
+      h("button", { class: "gw", type: "button", onclick: () => { if (ok()) askName().then((nm) => { if (nm && nm.trim()) checkout([item()], nm, false); }); } }, "Finalizar no WhatsApp"),
+      h("h3", {}, "Descrição do produto"), h("p", { class: "sub" }, p.description || "Sem descrição disponível.")))));
 }
 function viewCart(m) {
-  const box = h("div", { class: "ct cart" }, back(), h("h1", { style: "text-align:center" }, "Carrinho de Compras"));
+  const nIt = cart.reduce((n, i) => n + i.qty, 0);
+  const box = h("div", { class: "ct cart" }, back(), h("h1", { style: "text-align:center;margin-bottom:4px" }, "Carrinho de Compras"));
   if (!cart.length) {
-    box.append(h("p", { class: "sub", style: "text-align:center" }, "Seu carrinho está vazio."), h("div", { style: "text-align:center" }, h("a", { class: "vt", href: "#" }, "Ir às compras")));
+    box.append(h("div", { class: "vazio" }, h("p", { style: "margin:0 0 16px" }, "Seu carrinho está vazio."), h("a", { class: "vt", href: "#" }, "Ir às compras")));
     m.append(box); return;
   }
-  cart.forEach((i, ix) => box.append(h("div", { class: "row" },
-    h("div", { class: "l" }, i.img ? h("img", { class: "th", src: i.img, alt: "" }) : null, h("div", {}, h("b", {}, i.name), h("div", { class: "sub", style: "margin:0" }, picksTxt(i)))),
-    h("div", { class: "r" }, h("b", {}, brl(i.price)),
-      h("button", { class: "btn sec", type: "button", "aria-label": "Diminuir", onclick: () => chg(ix, -1) }, "−"), h("span", {}, i.qty),
-      h("button", { class: "btn sec", type: "button", "aria-label": "Aumentar", onclick: () => chg(ix, 1) }, "+"),
-      h("button", { class: "btn sec del dl", type: "button", "aria-label": "Remover item", title: "Remover item", onclick: () => chg(ix, -999) }, h("span", { class: "ti", "aria-hidden": "true" }))))));
+  box.append(h("p", { class: "sub", style: "text-align:center;margin-bottom:20px" }, nIt + (nIt === 1 ? " item" : " itens") + " no carrinho"));
+  const lista = h("div", { class: "clist" });
+  cart.forEach((i, ix) => lista.append(h("div", { class: "row ci" },
+    i.img ? h("img", { class: "th", src: i.img, alt: "" }) : h("div", { class: "th" }),
+    h("div", { class: "cinfo" }, h("b", {}, i.name), picksTxt(i) ? h("span", { class: "cnt" }, picksTxt(i)) : null, h("span", { class: "cunit" }, brl(i.price) + (i.qty > 1 ? " cada" : ""))),
+    h("div", { class: "qty" },
+      h("button", { class: "qb", type: "button", "aria-label": "Diminuir", onclick: () => chg(ix, -1) }, "\u2212"), h("span", {}, i.qty),
+      h("button", { class: "qb", type: "button", "aria-label": "Aumentar", onclick: () => chg(ix, 1) }, "+")),
+    h("b", { class: "csub" }, brl(i.price * i.qty)),
+    h("button", { class: "btn sec del dl xdel", type: "button", "aria-label": "Remover item", title: "Remover item", onclick: () => chg(ix, -999) }, h("span", { class: "ti", "aria-hidden": "true" })))));
   const tot = cart.reduce((s, i) => s + i.price * i.qty, 0);
   const nm = h("input", { type: "text", id: "nm", maxlength: "80", placeholder: "Digite seu nome", "aria-label": "Seu nome" });
   nm.value = savedName();
   const warnN = h("div", { class: "msg err", role: "alert" });
-  box.append(h("div", { class: "tot" }, h("div", { style: "display:flex;justify-content:space-between;font-size:24px;font-weight:700;margin-bottom:16px" }, h("span", {}, "Total:"), h("span", {}, brl(tot))),
-    h("label", { for: "nm", style: "margin-top:0" }, "Seu nome (obrigatório)"), nm, warnN,
-    h("button", { class: "gw", type: "button", style: "margin:0", onclick: () => { if (!nm.value.trim()) { warnN.textContent = "Digite seu nome para enviar o pedido."; somErro(); nm.focus(); return; } warnN.textContent = ""; checkout(cart, nm.value, true); } }, "Finalizar compra pelo WhatsApp")));
+  const resumo = h("div", { class: "tot" },
+    h("div", { class: "trow" }, h("span", {}, "Itens"), h("span", {}, nIt)),
+    h("div", { class: "trow big" }, h("span", {}, "Total"), h("strong", {}, brl(tot))),
+    h("label", { for: "nm" }, "Seu nome (obrigatório)"), nm, warnN,
+    h("button", { class: "gw", type: "button", style: "margin:0", onclick: () => { if (!nm.value.trim()) { warnN.textContent = "Digite seu nome para enviar o pedido."; somErro(); nm.focus(); return; } warnN.textContent = ""; checkout(cart, nm.value, true); } }, "Finalizar compra pelo WhatsApp"));
+  box.append(h("div", { class: "cgrid" }, lista, resumo));
   m.append(box);
 }
 const page = (title, ...kids) => h("div", { class: "ct" }, back(), h("h1", { style: "text-align:center" }, title), ...kids);
