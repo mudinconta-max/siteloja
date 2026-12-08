@@ -73,7 +73,7 @@ LOJA - COMO PUBLICAR E ENTREGAR AO DONO
    - Quantos produtos aparecem por categoria na home ........ loja.js > seção 2 (HOME_N)
    - Mensagem que vai para o WhatsApp ....................... loja.js > seção 6 (buildMsg e buildShort)
    - Botões da página do produto (Colocar no carrinho, Comprar) loja.js > seção 9 (viewProd)
-   - Som e animação do carrinho ............................. loja.js > seção 7 (plop, fly, somMais, somMenos, somLixeira, somClique (também no botão Voltar), somCarrinho, somErro)
+   - Som e animação do carrinho ............................. loja.js > seção 7 (plop, fly, somMais, somMenos, somLixeira, somClique (também no botão Voltar), somCarrinho, somEnviar = ao finalizar no WhatsApp, somErro)
    - Menu do topo ........................................... loja.js > seção 10 (buildNav)
    - Rodapé ................................................. loja.js > seção 10 (footer)
    - Botão de modo claro/escuro (sol e lua) ................ loja.js > seção 10b e index.html (id="theme")
@@ -97,7 +97,7 @@ LOJA - COMO PUBLICAR E ENTREGAR AO DONO
    a. Abra o arquivo funcao-dev-donos.ts (ele NÃO vem na pasta do site; NUNCA envie para a hospedagem,
       porque tem a sua senha dev). Troque a linha DEV_PASSWORD por uma senha longa só sua.
    b. Supabase > Edge Functions > criar uma nova função, colar o código do arquivo e publicar (Deploy).
-      ATENÇÃO: o endereço da função usa o "slug" automático (ex.: bright-responder), mesmo que você mude o nome.
+      ATENÇÃO: o endereço da função usa o "slug" automático (ex.: smart-action), mesmo que você mude o nome.
       Veja o slug na URL em Settings da função e coloque em admin.js (constante DEV_FN, seção 10).
    c. Nas configurações dessa função, deixe DESLIGADA a opção "Verify JWT" (a senha dev já é conferida
       dentro da função).
@@ -106,3 +106,11 @@ LOJA - COMO PUBLICAR E ENTREGAR AO DONO
       "Aguardando" (quando o dono ainda não fez o primeiro login). O único dono não pode ser excluído:
       adicione o novo primeiro e depois exclua o antigo.
    Os donos também enxergam a aba, mas sem a senha dev nada funciona. Use uma senha dev bem longa.
+
+
+10) MULTILOJAS (VÁRIAS LOJAS NO MESMO SUPABASE)
+   O SQL e a função do Supabase vêm em arquivos separados do site (veja as instruções enviadas junto).
+   Resumo: a loja é descoberta pelo domínio (loja-id.js). Cada loja tem seus produtos, pedidos e configurações
+   separados por loja_id, com RLS. Logo, banner, logo de entrada e rodapé são controlados só pela Central DEV (aba Dev).
+   Os itens 3, 5 e 9 acima (criar dono pelo SQL, projeto novo por loja, função dev antiga) foram substituídos por esse processo:
+   agora cada nova loja é cadastrada na Central DEV (Lojas), sem abrir o Supabase.
