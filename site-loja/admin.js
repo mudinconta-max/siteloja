@@ -68,12 +68,10 @@ async function route(session) {
   const negar = async (msg) => { await db.auth.signOut(); $("login").hidden = false; $("panel").hidden = true; $("loginMsg").textContent = msg; somErro(); };
   lojaInfo = await window.resolverLoja(db);
   LOJA = lojaInfo && lojaInfo.id && lojaInfo.active ? lojaInfo : null;
-  const any = await db.rpc("is_owner");
+  /* as duas verificações saem juntas (mais rápido que uma depois da outra) */
+  const [any, mine] = await Promise.all([db.rpc("is_owner"), LOJA ? db.rpc("is_store_owner", { p_loja: LOJA.id }) : Promise.resolve(null)]);
   if (any.error || any.data !== true) { await negar(any.error ? "Erro ao verificar permissão: " + any.error.message : "Acesso negado."); return; }
-  if (LOJA) {
-    const mine = await db.rpc("is_store_owner", { p_loja: LOJA.id });
-    if (mine.error || mine.data !== true) { await negar(mine.error ? "Erro ao verificar permissão: " + mine.error.message : "Este e-mail não é dono desta loja."); return; }
-  }
+  if (mine && (mine.error || mine.data !== true)) { await negar(mine.error ? "Erro ao verificar permissão: " + mine.error.message : "Este e-mail não é dono desta loja."); return; }
   modoLimitado = !LOJA;
   document.querySelectorAll("[data-tab]").forEach((x) => { x.style.display = modoLimitado && x.dataset.tab !== "dev" ? "none" : ""; });
   $("login").hidden = true; $("panel").hidden = false;
@@ -111,7 +109,7 @@ $("loginForm").addEventListener("submit", async (e) => {
   await route(data.session);
   if (!$("panel").hidden) somEntrar();
 });
-$("logout").addEventListener("click", async () => { somSair(); devPass = ""; await db.auth.signOut(); await route(null); });
+$("logout").addEventListener("click", async () => { somSair(); devPass = ""; devToken = ""; await db.auth.signOut(); await route(null); });
 const TABS = ["cats", "prods", "cfg", "orders", "dev"];
 let ultimaAba = "cats"; /* aba em que o dono estava antes de abrir a Dev (para o botão Voltar) */
 function openTab(k) {
@@ -626,15 +624,16 @@ $("cf").addEventListener("submit", async (e) => {
 /* Endereço da função no Supabase: é o "slug" que aparece na URL da função (Edge Functions > a função > Settings) */
 const DEV_FN = SUPABASE_URL + "/functions/v1/smart-action";
 const BUCKET = "product-images";
-let devPass = "", devStores = [], devSel = null, devOwners = [], devIdent = {}, storeEdit = null;
+let devPass = "", devToken = "", devStores = [], devSel = null, devOwners = [], devIdent = {}, storeEdit = null;
 async function devCall(action, extra) {
   let r;
   try {
-    r = await fetch(DEV_FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY }, body: JSON.stringify({ action, password: devPass, ...(extra || {}) }) });
+    r = await fetch(DEV_FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY }, body: JSON.stringify({ action, password: devPass, token: devToken || undefined, ...(extra || {}) }) });
   } catch (e) { throw new Error("Sem conexão com a função dev. Confira a internet."); }
   let d = {}; try { d = await r.json(); } catch (e) {}
   if (r.status === 404 && !d.error) throw new Error("A função da Central DEV ainda não foi publicada neste Supabase.");
-  if (!r.ok) { const er = new Error(d.error || "Erro " + r.status); er.status = r.status; throw er; }
+  if (!r.ok) { if (r.status === 401) devToken = ""; const er = new Error(d.error || "Erro " + r.status); er.status = r.status; throw er; }
+  if (d.token) devToken = d.token; /* a função devolve um passe curto: as próximas chamadas não conferem a senha de novo (bem mais rápido) */
   return d;
 }
 /* Botão Voltar: volta para a aba anterior (some quando o painel está em modo limitado) */
@@ -833,6 +832,13 @@ function storesCard() {
       x.legacy_assets ? "" : ibtn("trash", "Excluir", "sec del", () => (somCancelarClique(), askText("Excluir loja", 'Isso apaga a loja "' + x.name + '" com categorias, produtos, pedidos, configurações e fotos, e não dá para desfazer. Digite o nome da loja para confirmar:', "").then((nome) => { if (nome && nome.trim()) devRun(async () => { await devCall("store_delete", { id: x.id, confirm_name: nome }); if (devSel === x.id) devSel = null; storeEdit = null; }, 'Loja "' + x.name + '" excluída.', somCancelado); })))))));
   return [aberto ? form : topo, lista];
 }
+/* Campo de senha com olhinho (mostrar/esconder), igual ao do login do dono */
+function campoSenha(inp) {
+  const b = h("button", { type: "button", "aria-pressed": "false", "aria-label": "Mostrar senha" });
+  b.innerHTML = EYE;
+  b.addEventListener("click", () => { const ver = inp.type === "password"; inp.type = ver ? "text" : "password"; b.innerHTML = ver ? EYE_OFF : EYE; b.setAttribute("aria-label", ver ? "Esconder senha" : "Mostrar senha"); b.setAttribute("aria-pressed", String(ver)); inp.focus(); });
+  return h("div", { class: "pw" }, inp, b);
+}
 /* Senha DEV: troca dentro da Central, salva em hash no Supabase (nunca no código) */
 function senhaDevCard() {
   const a = h("input", { type: "password", id: "devnova", minlength: "8", placeholder: "Nova senha DEV (mínimo 8 caracteres)", required: "", autocomplete: "new-password" });
@@ -844,8 +850,8 @@ function senhaDevCard() {
     try { await devCall("dev_password", { newPassword: a.value }); devPass = a.value; a.value = ""; b.value = ""; somChave(); say("Senha DEV salva. Use a nova senha no próximo acesso.", true); }
     catch (x) { if (x.status === 401 || x.status === 429) { devPass = ""; renderDev(); } say(x.message); }
   } },
-    h("label", { for: "devnova", style: "margin-top:0" }, "Nova senha DEV"), a,
-    h("label", { for: "devnova2" }, "Confirmar nova senha"), b,
+    h("label", { for: "devnova", style: "margin-top:0" }, "Nova senha DEV"), campoSenha(a),
+    h("label", { for: "devnova2" }, "Confirmar nova senha"), campoSenha(b),
     h("button", { class: "btn", type: "submit", style: "margin-top:12px;width:100%" }, "Salvar senha DEV"));
 }
 
@@ -873,18 +879,28 @@ function zapPrev(tpl, nome) {
   return tpl.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
 }
 function zapCard(loja) {
-  const ta = h("textarea", { id: "dvzap", rows: "9", spellcheck: "false", placeholder: "Deixe em branco para usar a mensagem padrão do sistema." }); ta.value = devIdent.whatsapp_msg || "";
+  const salva = devIdent.whatsapp_msg || "";
+  const ta = h("textarea", { id: "dvzap", rows: "9", spellcheck: "false", placeholder: "Deixe em branco para usar a mensagem padrão do sistema." }); ta.value = salva;
   const prev = h("pre", { class: "dvprev" });
-  const up = () => { prev.textContent = ta.value.trim() ? zapPrev(ta.value, loja.name) : "Mensagem padrão do sistema (a que já funciona hoje)."; };
-  ta.addEventListener("input", up); up();
+  const btnSalvar = ibtn("check", "Salvar mensagem", "", () => { somToque(); btnSalvar.disabled = true; devRun(() => devCall("identity_set", { loja_id: loja.id, whatsapp_msg: ta.value }), "Mensagem salva.", somConcluido).then(() => { btnSalvar.disabled = false; }); });
+  /* parte de cima (explicação + botões de dados): some depois de salvar e volta ao clicar em "Inserir modelo" */
   const chips = h("div", { class: "dvchips" }, ZAP_VARS.map(([k, r]) => h("button", { type: "button", class: "dvchip", title: "Inserir {" + k + "}", onclick: () => { const a = ta.selectionStart == null ? ta.value.length : ta.selectionStart, b2 = ta.selectionEnd == null ? a : ta.selectionEnd; ta.setRangeText("{" + k + "}", a, b2, "end"); ta.focus(); up(); } }, r)));
-  return h("div", { class: "dvzap" },
+  const topo = h("div", { class: "dvzaptop" },
     h("p", { class: "hint", style: "margin-top:0" }, "Texto que chega no WhatsApp da loja quando o cliente envia o pedido. Toque em um botão para inserir o dado do pedido onde está o cursor. Use *texto* para negrito."),
-    chips, ta,
+    chips);
+  topo.hidden = !!salva.trim();
+  /* o botão Salvar só aparece quando há alteração ainda não salva */
+  const up = () => {
+    prev.textContent = ta.value.trim() ? zapPrev(ta.value, loja.name) : "Mensagem padrão do sistema (a que já funciona hoje).";
+    btnSalvar.hidden = ta.value === salva;
+  };
+  ta.addEventListener("input", up); up();
+  return h("div", { class: "dvzap" },
+    topo, ta,
     h("label", { style: "margin-top:14px" }, "Prévia (exemplo)"), prev,
     h("div", { class: "dvact", style: "margin-top:12px" },
-      ibtn("check", "Salvar mensagem", "", () => { somToque(); devRun(() => devCall("identity_set", { loja_id: loja.id, whatsapp_msg: ta.value }), "Mensagem salva.", somConcluido); }),
-      ibtn("edit", "Inserir modelo", "sec", () => { somToque(); ta.value = zapModelo(); up(); }),
+      btnSalvar,
+      ibtn("edit", "Inserir modelo", "sec", () => { somToque(); ta.value = zapModelo(); topo.hidden = false; up(); }),
       ibtn("close", "Usar padrão", "sec", () => askConfirm("Usar mensagem padrão", "A mensagem personalizada será apagada e a loja volta a usar a mensagem padrão do sistema.", "Usar padrão", false).then((ok) => { if (ok) devRun(() => devCall("identity_set", { loja_id: loja.id, whatsapp_msg: "" }), "Mensagem padrão restaurada.", somConcluido); }))));
 }
 function renderDev() {
@@ -899,10 +915,10 @@ function renderDev() {
       h("div", { style: "margin-bottom:14px" }, devVoltar()),
       h("form", { class: "dvs", onsubmit: async (e) => {
         e.preventDefault();
-        say(""); devPass = pw.value;
+        say(""); devPass = pw.value; devToken = "";
         try { await devLoad(); somDevEntrar(); } catch (x) { devPass = ""; renderDev(); say(x.message); }
       } }, dvHead("lock", "Central DEV", "Acesso restrito. Digite a senha dev para continuar."),
-        h("label", { for: "devpw", style: "margin-top:4px" }, "Senha dev"), pw,
+        h("label", { for: "devpw", style: "margin-top:4px" }, "Senha dev"), campoSenha(pw),
         h("button", { class: "btn", type: "submit", style: "margin-top:14px;width:100%" }, "Entrar"))));
     return;
   }
@@ -915,7 +931,7 @@ function renderDev() {
   box.append(h("div", { class: "dvbar" },
     dvIc("code"),
     h("div", { class: "dvt" }, h("h2", {}, "Central DEV"), h("p", {}, "Lojas, domínios, proprietários, identidade visual e senha de acesso.")),
-    h("div", { class: "dvb" }, devVoltar(), ibtn("close", "Sair", "sec", () => { somSair(); devPass = ""; devOwners = []; devStores = []; renderDev(); say(""); })),
+    h("div", { class: "dvb" }, devVoltar(), ibtn("close", "Sair", "sec", () => { somSair(); devPass = ""; devToken = ""; devOwners = []; devStores = []; renderDev(); say(""); })),
     modoLimitado ? h("p", { class: "dvwarn" }, lojaInfo && lojaInfo.erro ? "Não consegui identificar a loja deste endereço (" + lojaInfo.erro + "). Só a Central DEV está liberada." : lojaInfo && lojaInfo.id ? 'A loja "' + lojaInfo.name + '" está suspensa. Só a Central DEV está liberada; reative a loja abaixo para voltar a usar o painel.' : "Este endereço (" + location.hostname + ") ainda não está cadastrado em nenhuma loja. Cadastre o domínio abaixo, em Lojas, e recarregue a página.") : ""));
   const colE = h("div", { class: "dvcol" }), colD = h("div", { class: "dvcol" });
   box.append(h("div", { class: "dvcols" }, colE, colD));
