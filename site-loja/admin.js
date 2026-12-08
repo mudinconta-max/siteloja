@@ -759,51 +759,79 @@ const DVI = {
   play: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/>',
   store: '<path d="M4 9l1.5-5h13L20 9"/><path d="M5 9v11h14V9"/><path d="M10 20v-6h4v6"/>',
   key: '<circle cx="8" cy="15" r="3.6"/><path d="M10.6 12.4L20 3m-4 4l3 3m-6-0.5l2 2"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
+  pause: '<path d="M9 5v14M15 5v14"/>',
+  resume: '<path d="M8 5l11 7-11 7z"/>',
+  sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  chevD: '<path d="M6 9l6 6 6-6"/>',
+  chevU: '<path d="M6 15l6-6 6 6"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
 };
+/* ícone pequeno (sem fundo) e botão com ícone */
+const dvMi = (k) => { const s = h("span", { class: "dvm", "aria-hidden": "true" }); s.innerHTML = '<svg viewBox="0 0 24 24">' + DVI[k] + "</svg>"; return s; };
+const ibtn = (ic, text, cls, fn) => { const b = btn(text, cls, fn); b.prepend(dvMi(ic)); return b; };
 const dvIc = (k) => { const s = h("span", { class: "dvi", "aria-hidden": "true" }); s.innerHTML = '<svg viewBox="0 0 24 24">' + DVI[k] + "</svg>"; return s; };
 const dvHead = (k, t, sub) => h("div", { class: "dvh" }, dvIc(k), h("div", {}, h("h2", {}, t), h("p", {}, sub)));
 
 /* Lojas: cadastro, domínios, e-mail do proprietário e status (ativa/suspensa) */
+let storeNovo = false;
 function storesCard() {
   const ed = storeEdit ? devStores.find((x) => x.id === storeEdit) : null;
-  const nm = h("input", { type: "text", id: "stname", placeholder: "Nome da loja", required: "", autocomplete: "off", value: ed ? ed.name : "" });
-  const dm = h("textarea", { id: "stdom", rows: "2", placeholder: "minhaloja.com.br\nwww.minhaloja.com.br", autocomplete: "off" }); dm.value = ed ? ed.domains.join("\n") : "";
-  const em = h("input", { type: "email", id: "stmail", placeholder: "E-mail do proprietário", required: "", autocomplete: "off", value: ed ? (ed.owner_email || "") : "" });
-  const pw = h("input", { type: "text", id: "stpass", placeholder: "Senha inicial (só se esse e-mail ainda não tem acesso)", autocomplete: "off" });
+  const aberto = !!ed || storeNovo;
+  const nm = h("input", { type: "text", id: "stname", placeholder: "Ex.: Loja da Maria", required: "", autocomplete: "off", value: ed ? ed.name : "" });
+  const dm = h("textarea", { id: "stdom", rows: "2", placeholder: "minhaloja.com.br", autocomplete: "off", spellcheck: "false" }); dm.value = ed ? ed.domains.join("\n") : "";
+  const em = h("input", { type: "email", id: "stmail", placeholder: "dono@email.com", required: "", autocomplete: "off", value: ed ? (ed.owner_email || "") : "" });
+  const pw = h("input", { type: "text", id: "stpass", placeholder: "Só se esse e-mail ainda não tem acesso", autocomplete: "off" });
   const stt = h("select", { id: "ststatus" }, h("option", { value: "1" }, "Ativa"), h("option", { value: "0" }, "Suspensa")); stt.value = ed && !ed.active ? "0" : "1";
-  const form = h("form", { class: "dvadd", onsubmit: (e) => {
+  const campo = (ic, id, rot, dica, el) => h("div", { class: "dvf" }, h("label", { for: id }, dvMi(ic), rot), el, dica ? h("small", { class: "fhint" }, dica) : "");
+  const rotSalvar = ed ? "Salvar alterações" : "Cadastrar loja";
+  const salvar = h("button", { class: "btn", type: "submit", style: "flex:1" }, rotSalvar);
+  const fechar = () => { storeEdit = null; storeNovo = false; renderDev(); say(""); };
+  const form = h("form", { class: "dvadd dvform", onsubmit: (e) => {
     e.preventDefault();
     const dominios = dm.value.split(/[\n,;\s]+/).filter(Boolean);
+    salvar.disabled = true; salvar.textContent = dominios.length ? "Verificando domínio…" : "Salvando…";
     devRun(async () => {
       const r = await devCall("store_save", { id: storeEdit || undefined, name: nm.value.trim(), domains: dominios, owner_email: em.value.trim(), ownerPassword: pw.value, active: stt.value === "1" });
       if (!storeEdit && r.id) devSel = r.id;
-      storeEdit = null;
-    }, ed ? "Loja atualizada." : "Loja cadastrada.", somAdicionado);
+      storeEdit = null; storeNovo = false;
+    }, ed ? "Loja atualizada." : "Loja cadastrada.", somAdicionado).then(() => { salvar.disabled = false; salvar.textContent = rotSalvar; });
   } },
-    h("label", { for: "stname", style: "margin-top:0" }, ed ? "Editar loja" : "Cadastrar loja"), nm,
-    h("label", { for: "stdom" }, "Domínios", h("small", { class: "fhint" }, "Um por linha. O site abre esta loja pelo domínio.")), dm,
-    h("label", { for: "stmail" }, "E-mail do proprietário"), em,
-    h("label", { for: "stpass" }, "Senha inicial do proprietário", h("small", { class: "fhint" }, "Mínimo 8 caracteres. Deixe em branco se o e-mail já tem acesso.")), pw,
-    h("label", { for: "ststatus" }, "Status"), stt,
-    h("div", { style: "display:flex;gap:10px;flex-wrap:wrap;margin-top:12px" },
-      h("button", { class: "btn", type: "submit", style: "flex:1" }, ed ? "Salvar alterações" : "Cadastrar loja"),
-      ed ? btn("Cancelar", "sec", () => { somToque(); storeEdit = null; renderDev(); say(""); }) : ""));
+    h("h3", { class: "dvft" }, ed ? "Editar loja" : "Nova loja"),
+    campo("store", "stname", "Nome da loja", "", nm),
+    campo("globe", "stdom", "Domínio da loja", "Um por linha. O domínio precisa existir: se não existir, a loja não é cadastrada.", dm),
+    campo("mail", "stmail", "E-mail do proprietário", "", em),
+    campo("key", "stpass", "Senha inicial", "Mínimo 8 caracteres. Deixe em branco se o e-mail já tem acesso.", pw),
+    campo("check", "ststatus", "Status", "", stt),
+    h("div", { class: "dvact" }, salvar, ibtn("close", "Cancelar", "sec", () => { somToque(); fechar(); })));
+  const topo = aberto ? "" : h("div", { class: "dvtool" }, ibtn("plus", "Nova loja", "", () => { somToque(); storeNovo = true; renderDev(); say(""); const el = document.getElementById("stname"); if (el) el.focus(); }));
   const lista = h("div", { class: "dvlist" });
   if (!devStores.length) lista.append(h("p", { class: "sub", style: "margin:0" }, "Nenhuma loja cadastrada ainda."));
-  devStores.forEach((x) => lista.append(h("div", { class: "row" + (x.id === devSel ? " sel" : "") },
+  devStores.forEach((x) => lista.append(h("div", { class: "row dvst" + (x.id === devSel ? " sel" : "") },
     h("div", { class: "l" }, h("span", { class: "av", "aria-hidden": "true" }, (x.name.trim()[0] || "?").toUpperCase()),
-      h("div", { class: "nm" }, h("b", {}, x.name),
-        x.domains.length ? h("span", { class: "doms" }, x.domains.map((d) => h("span", { class: "dom" }, d, h("button", { type: "button", class: "domx", "aria-label": "Remover domínio " + d, title: "Remover domínio", onclick: () => (somCancelarClique(), askConfirm("Remover domínio", 'Remover "' + d + '" da loja "' + x.name + '"? Esse endereço deixa de abrir a loja.', "Remover", true).then((ok) => { if (ok) { somCancelado(); devRun(() => devCall("domain_remove", { id: x.id, domain: d }), "Domínio removido."); } })) }, "×")))) : h("span", { class: "cnt" }, "Sem domínio"),
-        h("span", { class: "cnt" }, x.owner_email || "Sem e-mail de proprietário")),
-      h("span", { class: "tag " + (x.active ? "okk" : "susp") }, x.active ? "Ativa" : "Suspensa")),
-    h("div", { class: "r" },
-      x.id === devSel ? h("span", { class: "tag" }, "Em gerenciamento") : btn("Gerenciar", "sec", async () => { somToque(); say(""); try { devSel = x.id; await devLoadSel(); renderDev(); } catch (er) { say(er.message); } }),
-      btn("Editar", "sec", () => { somToque(); storeEdit = x.id; renderDev(); say(""); const el = document.getElementById("stname"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }),
+      h("div", { class: "nm" },
+        h("div", { class: "dvtags" }, h("b", {}, x.name),
+          h("span", { class: "tag " + (x.active ? "okk" : "susp") }, x.active ? "Ativa" : "Suspensa"),
+          x.legacy_assets ? h("span", { class: "tag" }, "Original") : "",
+          x.id === devSel ? h("span", { class: "tag" }, "Em gerenciamento") : ""),
+        x.domains.length
+          ? h("span", { class: "doms" }, x.domains.map((d) => h("span", { class: "dom" }, dvMi("globe"), d, h("button", { type: "button", class: "domx", "aria-label": "Remover domínio " + d, title: "Remover domínio", onclick: () => (somCancelarClique(), askConfirm("Remover domínio", 'Remover "' + d + '" da loja "' + x.name + '"? Esse endereço deixa de abrir a loja.', "Remover", true).then((ok) => { if (ok) { somCancelado(); devRun(() => devCall("domain_remove", { id: x.id, domain: d }), "Domínio removido."); } })) }, "×"))))
+          : h("span", { class: "cnt dvsem" }, dvMi("globe"), "Sem domínio"),
+        h("span", { class: "cnt" }, dvMi("mail"), x.owner_email || "Sem e-mail de proprietário"))),
+    h("div", { class: "r dvact" },
+      x.id === devSel ? "" : ibtn("sliders", "Gerenciar", "sec", async () => { somToque(); say(""); try { devSel = x.id; await devLoadSel(); renderDev(); } catch (er) { say(er.message); } }),
+      ibtn("edit", "Editar", "sec", () => { somToque(); storeEdit = x.id; storeNovo = false; renderDev(); say(""); const el = document.getElementById("stname"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }),
       x.active
-        ? btn("Suspender", "sec del", () => (somCancelarClique(), askConfirm("Suspender loja", 'Suspender "' + x.name + '"? O site dela deixa de abrir para os clientes e o painel do dono fica bloqueado até você reativar.', "Suspender", true).then((ok) => { if (ok) { somCancelado(); devRun(() => devCall("store_status", { id: x.id, active: false }), 'Loja "' + x.name + '" suspensa.'); } })))
-        : btn("Reativar", "sec", () => { somToque(); devRun(() => devCall("store_status", { id: x.id, active: true }), 'Loja "' + x.name + '" reativada.', somConcluido); }),
-      x.legacy_assets ? "" : btn("Excluir loja", "sec del", () => (somCancelarClique(), askText("Excluir loja", 'Isso apaga a loja "' + x.name + '" com categorias, produtos, pedidos, configurações e fotos, e não dá para desfazer. Digite o nome da loja para confirmar:', "").then((nome) => { if (nome && nome.trim()) devRun(async () => { await devCall("store_delete", { id: x.id, confirm_name: nome }); if (devSel === x.id) devSel = null; storeEdit = null; }, 'Loja "' + x.name + '" excluída.', somCancelado); })))))));
-  return [form, lista];
+        ? ibtn("pause", "Suspender", "sec", () => (somCancelarClique(), askConfirm("Suspender loja", 'Suspender "' + x.name + '"? O site dela deixa de abrir para os clientes e o painel do dono fica bloqueado até você reativar.', "Suspender", true).then((ok) => { if (ok) { somCancelado(); devRun(() => devCall("store_status", { id: x.id, active: false }), 'Loja "' + x.name + '" suspensa.'); } })))
+        : ibtn("resume", "Reativar", "sec", () => { somToque(); devRun(() => devCall("store_status", { id: x.id, active: true }), 'Loja "' + x.name + '" reativada.', somConcluido); }),
+      x.legacy_assets ? "" : ibtn("trash", "Excluir", "sec del", () => (somCancelarClique(), askText("Excluir loja", 'Isso apaga a loja "' + x.name + '" com categorias, produtos, pedidos, configurações e fotos, e não dá para desfazer. Digite o nome da loja para confirmar:', "").then((nome) => { if (nome && nome.trim()) devRun(async () => { await devCall("store_delete", { id: x.id, confirm_name: nome }); if (devSel === x.id) devSel = null; storeEdit = null; }, 'Loja "' + x.name + '" excluída.', somCancelado); })))))));
+  return [aberto ? form : topo, lista];
 }
 /* Senha DEV: troca dentro da Central, salva em hash no Supabase (nunca no código) */
 function senhaDevCard() {
@@ -820,8 +848,48 @@ function senhaDevCard() {
     h("label", { for: "devnova2" }, "Confirmar nova senha"), b,
     h("button", { class: "btn", type: "submit", style: "margin-top:12px;width:100%" }, "Salvar senha DEV"));
 }
+
+/* Blocos que podem ser ocultados (ficam só com o título e um botão). true = oculto */
+const devFech = { ident: true, intro: true };
+function dvColapsa(sec, key) {
+  const hd = sec.querySelector(".dvh"); if (!hd) return;
+  const velho = hd.querySelector(".dvtg"); if (velho) velho.remove();
+  const tg = h("button", { type: "button", class: "dvtg" });
+  const upd = () => { const f = !!devFech[key]; sec.classList.toggle("fechado", f); tg.textContent = ""; tg.append(dvMi(f ? "chevD" : "chevU"), f ? "Mostrar" : "Ocultar"); tg.setAttribute("aria-expanded", String(!f)); };
+  hd.classList.add("dvhc");
+  hd.onclick = () => { somToque(); devFech[key] = !devFech[key]; upd(); };
+  hd.append(tg); upd();
+}
+/* Mensagem do pedido no WhatsApp (modelo com {loja} {codigo} {cliente} {data} {hora} {itens} {pecas} {total}) */
+const ZAP_VARS = [["loja", "Loja"], ["codigo", "Código"], ["cliente", "Cliente"], ["data", "Data"], ["hora", "Hora"], ["itens", "Itens"], ["pecas", "Peças"], ["total", "Total"]];
+function zapModelo() {
+  const L = "\u2501".repeat(18);
+  return "\u{1F6CD}\uFE0F *NOVO PEDIDO* \u2014 *{loja}*\nPedido nº *{codigo}*\nData: {data} às {hora}\nCliente: *{cliente}*\n" + L + "\n\n{itens}\n" + L + "\n*TOTAL: {total}*\n\n\u2705 Pedido enviado com sucesso! Aguarde, nossa equipe irá conferir e separar seus produtos.\n\n\u{1F5A4} *{loja}*";
+}
+function zapPrev(tpl, nome) {
+  const d = new Date();
+  const v = { loja: String(nome).toUpperCase(), codigo: "P9-0812-AB7K", cliente: "Maria", data: d.toLocaleDateString("pt-BR"), hora: d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+    itens: "*1) Camiseta Preta*\n\u2022 Tamanho: M\nQtd: 2  \u2022  R$ 119,80\n\n*2) Boné*\nQtd: 1  \u2022  R$ 70,10", pecas: "3", total: "R$ 189,90" };
+  return tpl.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
+}
+function zapCard(loja) {
+  const ta = h("textarea", { id: "dvzap", rows: "9", spellcheck: "false", placeholder: "Deixe em branco para usar a mensagem padrão do sistema." }); ta.value = devIdent.whatsapp_msg || "";
+  const prev = h("pre", { class: "dvprev" });
+  const up = () => { prev.textContent = ta.value.trim() ? zapPrev(ta.value, loja.name) : "Mensagem padrão do sistema (a que já funciona hoje)."; };
+  ta.addEventListener("input", up); up();
+  const chips = h("div", { class: "dvchips" }, ZAP_VARS.map(([k, r]) => h("button", { type: "button", class: "dvchip", title: "Inserir {" + k + "}", onclick: () => { const a = ta.selectionStart == null ? ta.value.length : ta.selectionStart, b2 = ta.selectionEnd == null ? a : ta.selectionEnd; ta.setRangeText("{" + k + "}", a, b2, "end"); ta.focus(); up(); } }, r)));
+  return h("div", { class: "dvzap" },
+    h("p", { class: "hint", style: "margin-top:0" }, "Texto que chega no WhatsApp da loja quando o cliente envia o pedido. Toque em um botão para inserir o dado do pedido onde está o cursor. Use *texto* para negrito."),
+    chips, ta,
+    h("label", { style: "margin-top:14px" }, "Prévia (exemplo)"), prev,
+    h("div", { class: "dvact", style: "margin-top:12px" },
+      ibtn("check", "Salvar mensagem", "", () => { somToque(); devRun(() => devCall("identity_set", { loja_id: loja.id, whatsapp_msg: ta.value }), "Mensagem salva.", somConcluido); }),
+      ibtn("edit", "Inserir modelo", "sec", () => { somToque(); ta.value = zapModelo(); up(); }),
+      ibtn("close", "Usar padrão", "sec", () => askConfirm("Usar mensagem padrão", "A mensagem personalizada será apagada e a loja volta a usar a mensagem padrão do sistema.", "Usar padrão", false).then((ok) => { if (ok) devRun(() => devCall("identity_set", { loja_id: loja.id, whatsapp_msg: "" }), "Mensagem padrão restaurada.", somConcluido); }))));
+}
 function renderDev() {
   const box = $("dev");
+  $("tab-dev").append($("cfApar"), $("cfRod")); /* tira os blocos fixos de dentro do #dev antes de limpar */
   box.textContent = "";
   const loja = devLoja(), logada = !!devPass;
   $("cfApar").hidden = !logada || !loja; $("cfRod").hidden = !logada || !loja; /* logo, banner e rodapé só aparecem depois da senha dev */
@@ -847,11 +915,13 @@ function renderDev() {
   box.append(h("div", { class: "dvbar" },
     dvIc("code"),
     h("div", { class: "dvt" }, h("h2", {}, "Central DEV"), h("p", {}, "Lojas, domínios, proprietários, identidade visual e senha de acesso.")),
-    h("div", { class: "dvb" }, devVoltar(), btn("Sair da área dev", "sec", () => { somSair(); devPass = ""; devOwners = []; devStores = []; renderDev(); say(""); })),
+    h("div", { class: "dvb" }, devVoltar(), ibtn("close", "Sair", "sec", () => { somSair(); devPass = ""; devOwners = []; devStores = []; renderDev(); say(""); })),
     modoLimitado ? h("p", { class: "dvwarn" }, lojaInfo && lojaInfo.erro ? "Não consegui identificar a loja deste endereço (" + lojaInfo.erro + "). Só a Central DEV está liberada." : lojaInfo && lojaInfo.id ? 'A loja "' + lojaInfo.name + '" está suspensa. Só a Central DEV está liberada; reative a loja abaixo para voltar a usar o painel.' : "Este endereço (" + location.hostname + ") ainda não está cadastrado em nenhuma loja. Cadastre o domínio abaixo, em Lojas, e recarregue a página.") : ""));
+  const colE = h("div", { class: "dvcol" }), colD = h("div", { class: "dvcol" });
+  box.append(h("div", { class: "dvcols" }, colE, colD));
   /* lojas */
   const [stForm, stLista] = storesCard();
-  box.append(h("section", { class: "dvs dv-stores" },
+  colE.append(h("section", { class: "dvs dv-stores" },
     dvHead("store", "Lojas", devStores.length + (devStores.length === 1 ? " loja cadastrada." : " lojas cadastradas.")),
     stForm, stLista));
   /* donos da loja em gerenciamento */
@@ -868,18 +938,26 @@ function renderDev() {
       h("div", { class: "r" },
         btn("Nova senha", "sec", () => (somToque(), askText("Nova senha", "Nova senha para " + o.email + " (mínimo 8 caracteres)", "").then((p) => { if (p && p.trim()) devRun(() => devCall("owner_password", { user_id: o.user_id, ownerPassword: p.trim() }), "Senha trocada.", somChave); }))),
         btn("Excluir", "sec del", () => (somCancelarClique(), askConfirm("Excluir acesso", 'Excluir o acesso de "' + o.email + '" a esta loja? Se ele não for dono de outra loja, o e-mail deixa de entrar no painel.', "Excluir", true).then((ok) => { if (ok) { somCancelado(); devRun(() => devCall("owner_remove", { loja_id: devSel, user_id: o.user_id }), "Acesso excluído."); } })))))));
-    box.append(h("section", { class: "dvs dv-owners" },
+    const secDono = h("section", { class: "dvs dv-owners" },
       dvHead("users", "Acessos ao painel — " + loja.name, devOwners.length ? devOwners.length + (devOwners.length === 1 ? " pessoa pode" : " pessoas podem") + " entrar no painel desta loja." : "Quem pode entrar no painel desta loja."),
       h("form", { class: "dvadd", onsubmit: (e) => {
         e.preventDefault();
         devRun(async () => { await devCall("owner_add", { loja_id: devSel, email: em.value.trim(), ownerPassword: sn.value }); em.value = ""; sn.value = ""; }, "Dono adicionado.", somAdicionado);
       } }, h("label", { for: "devemail", style: "margin-top:0" }, "Adicionar dono"), em, sn, h("button", { class: "btn", type: "submit", style: "margin-top:12px;width:100%" }, "Adicionar dono")),
-      lista));
-    /* logo de entrada da loja em gerenciamento */
-    box.append(h("section", { class: "dvs dv-intro" }, dvHead("play", "Logo de entrada — " + loja.name, "Animação da logo que aparece ao abrir a loja. Controle exclusivo da Central DEV."), introCard(loja.id, loja.legacy_assets)));
+      lista);
+    colE.append(secDono); dvColapsa(secDono, "dono");
+    /* mensagem do WhatsApp (topo da coluna da direita) */
+    const secZap = h("section", { class: "dvs dv-zap" }, dvHead("chat", "Mensagem do pedido — " + loja.name, "O texto que chega no WhatsApp da loja quando o cliente faz um pedido."), zapCard(loja));
+    colD.append(secZap); dvColapsa(secZap, "zap");
+    /* identidade visual (logo e banner), logo de entrada e rodapé */
+    colD.append($("cfApar")); dvColapsa($("cfApar"), "ident");
+    const secIntro = h("section", { class: "dvs dv-intro" }, dvHead("play", "Logo de entrada — " + loja.name, "Animação da logo que aparece ao abrir a loja. Controle exclusivo da Central DEV."), introCard(loja.id, loja.legacy_assets));
+    colD.append(secIntro); dvColapsa(secIntro, "intro");
+    colD.append($("cfRod")); dvColapsa($("cfRod"), "rod");
   }
   /* senha DEV */
-  box.append(h("section", { class: "dvs dv-senha" }, dvHead("key", "Senha DEV", "Troque a senha de acesso a esta Central."), senhaDevCard()));
+  const secSenha = h("section", { class: "dvs dv-senha" }, dvHead("key", "Senha DEV", "Troque a senha de acesso a esta Central."), senhaDevCard());
+  colD.append(secSenha); dvColapsa(secSenha, "senha");
 }
 
 /* ============================================================
