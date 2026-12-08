@@ -659,16 +659,29 @@ html.arrastando,html.arrastando *{cursor:grabbing!important;-webkit-user-select:
 @media(prefers-color-scheme:dark){html:not([data-theme="light"]) .tag.okk{background:#12301f;color:#6ee7a0}html:not([data-theme="light"]) .tag.aguarda{background:#3a2e12;color:#ffcf70}}
 html[data-theme="dark"] .tag.okk{background:#12301f;color:#6ee7a0}
 html[data-theme="dark"] .tag.aguarda{background:#3a2e12;color:#ffcf70}
+.tag.susp{background:#fde2e4;color:#9b1c2c}
+@media(prefers-color-scheme:dark){html:not([data-theme="light"]) .tag.susp{background:#3a1519;color:#ff9aa5}}
+html[data-theme="dark"] .tag.susp{background:#3a1519;color:#ff9aa5}
+.dvnote{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:var(--ad-soft);border:1px dashed var(--ad-bd);font-size:13px;line-height:1.4;color:var(--ad-mut)}
+.dv-stores .dvlist{margin-top:4px}
+#tab-dev .row.sel{border-color:var(--ad-tx)}
+.doms{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0}
+.dom{display:inline-flex;align-items:center;gap:6px;background:var(--ad-soft);border:1px solid var(--ad-bd);border-radius:999px;padding:3px 4px 3px 12px;font-size:12.5px;color:var(--ad-tx)}
+.domx{border:0;background:var(--ad-bd);color:var(--ad-tx);width:22px;height:22px;border-radius:50%;line-height:1;font-size:15px;cursor:pointer;padding:0}
+.domx:hover{background:#c62828;color:#fff}
+.dvwarn{flex-basis:100%;margin:0;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;font-size:13px;line-height:1.4}
+.dvadd select,.dvadd textarea{width:100%}
 /* organização da grade */
 #tab-dev:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 #dev{display:contents}
 .dvbar{order:0;grid-column:1/-1}
-.dv-owners{order:1}#cfApar{order:2}.dv-intro{order:3}#cfRod{order:4}
+.dv-stores{order:1}.dv-owners{order:2}#cfApar{order:3}.dv-intro{order:4}.dv-senha{order:5}#cfRod{order:6}
 @media(min-width:861px){
 #tab-dev:not([hidden]){max-width:none;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start;margin-top:18px}
 .dvbar{grid-row:1}
-.dv-owners{grid-column:1;grid-row:2/span 3}
-#cfApar{grid-column:2;grid-row:2}.dv-intro{grid-column:2;grid-row:3}#cfRod{grid-column:2;grid-row:4}
+.dv-stores{grid-column:1;grid-row:2}
+.dv-owners{grid-column:1;grid-row:3/span 3}
+#cfApar{grid-column:2;grid-row:2}.dv-intro{grid-column:2;grid-row:3}.dv-senha{grid-column:2;grid-row:4}#cfRod{grid-column:2;grid-row:5}
 }
 @media(max-width:860px){#tab-dev:not([hidden]){margin-top:14px}}
 @media(max-width:640px){
