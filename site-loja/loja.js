@@ -123,6 +123,19 @@ function buildShort(items, name, code) {
   const tot = items.reduce((s, i) => s + i.price * i.qty, 0);
   return "" + EM.bag + " *" + fx("NOVO PEDIDO") + "*\n" + EM.tag + " " + "Pedido nº *" + code + "*\n" + EM.user + " *" + clean(name) + "*\n" + EM.clock + " " + d.toLocaleDateString("pt-BR") + " às " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + "\n" + EM.box + " " + pecas + (pecas === 1 ? " peça" : " peças") + "  •  " + EM.money + " *" + brl(tot) + "*\n\n" + EM.ok + " Pedido enviado com sucesso! Aguarde, nossa equipe irá conferir e separar seus produtos. Em seguida, um vendedor dará continuidade ao atendimento.\n\n" + EM.heart + " *" + loja + "*";
 }
+/* Mensagem personalizada (Central DEV): troca {loja} {codigo} {cliente} {data} {hora} {itens} {pecas} {total} */
+function buildCustom(items, name, code) {
+  const loja = clean(cfg.store_name || "Loja").toUpperCase(), d = new Date();
+  let tot = 0, lista = "", pecas = 0;
+  items.forEach((i, ix) => {
+    const sub = i.price * i.qty; tot += sub; pecas += i.qty * Math.max(1, picksOf(i).length);
+    lista += "*" + (ix + 1) + ") " + clean(i.name) + "*\n";
+    picksOf(i).forEach((k) => { lista += "\u2022 " + clean(k.part || "Tamanho") + ": " + clean(k.size) + "\n"; });
+    lista += "Qtd: " + i.qty + "  \u2022  " + brl(sub) + "\n\n";
+  });
+  const v = { loja, codigo: code, cliente: clean(name), data: d.toLocaleDateString("pt-BR"), hora: d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }), itens: lista.trim(), pecas: String(pecas), total: brl(tot) };
+  return String(cfg.whatsapp_msg).replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
+}
 const savedName = () => { try { return localStorage.getItem("lojaname") || ""; } catch (e) { return ""; } };
 const askName = () => dlg({ title: "Seu nome", text: "Para enviar o pedido, informe seu nome.", input: { label: "Seu nome", value: savedName() }, ok: "Enviar pedido" });
 async function checkout(items, name, fromCart) {
@@ -142,7 +155,7 @@ async function checkout(items, name, fromCart) {
       if (!r.error) saved = true; else if (r.error.code === "23505") code = orderCode(); else break;
     }
   } catch (e) {}
-  const url = "https://wa.me/" + n + "?text=" + encodeURIComponent((saved ? buildShort : buildMsg)(items, name, code));
+  const url = "https://wa.me/" + n + "?text=" + encodeURIComponent(((cfg.whatsapp_msg || "").trim() ? buildCustom : saved ? buildShort : buildMsg)(items, name, code));
   if (w) w.location.href = url; else location.href = url;
   if (fromCart) { cart = []; save(); render(); }
   notice("Pedido enviado", "Seu pedido nº " + code + (saved ? " foi registrado." : " foi preparado.") + " Conclua o envio na conversa do WhatsApp.");
