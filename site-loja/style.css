@@ -700,6 +700,9 @@ html[data-theme="dark"] .tag.susp{background:#3a1519;color:#ff9aa5}
 .dvs.fechado>:not(.dvh){display:none}
 .dvs.fechado .dvh{margin-bottom:0}
 .dvs.fechado .dvh p{display:none}
+.dvzap [hidden],.dvact .btn[hidden]{display:none!important}
+.dvs .pw input{width:100%}
+@media(max-width:480px){.dvh{gap:10px}.dvi{width:38px;height:38px;border-radius:12px}.dvh h2{font-size:16px}.dvtg{padding:7px 11px}.dvact .btn{flex:1 1 calc(50% - 8px)}.dvst .nm{gap:6px}.dvprev{max-height:200px}}
 .dvchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .dvchip{border:1px solid var(--ad-bd);background:var(--ad-soft);color:var(--ad-tx);border-radius:999px;padding:6px 12px;font:600 12.5px Poppins,Arial,sans-serif;cursor:pointer}
 .dvchip:hover{background:var(--ad-bd)}
