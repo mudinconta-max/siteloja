@@ -10,6 +10,7 @@
    1. CONEXÃO COM O BANCO
    ============================================================ */
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let LOJA = null, lojaInfo = null, modoLimitado = false; /* LOJA = loja deste domínio (se ativa); modoLimitado = só a aba Dev (domínio sem loja ou loja suspensa) */
 const $ = (id) => document.getElementById(id);
 /* ============================================================
    TEMA CLARO / ESCURO DO PAINEL
@@ -60,18 +61,23 @@ function applyLogo(c) {
   lg.textContent = "";
   lg.append(h("img", { src: c.logo_url, alt: c.store_name || "Logo", style: "height:44px" }));
 }
-db.from("site_settings").select("store_name,logo_url").eq("id", 1).maybeSingle().then(({ data }) => applyLogo(data));
+window.resolverLoja(db).then(async (L) => { if (L && L.id && L.active) { const { data } = await db.from("site_settings").select("store_name,logo_url").eq("loja_id", L.id).maybeSingle(); applyLogo(data); } });
 
 async function route(session) {
   if (!session) { $("login").hidden = false; $("panel").hidden = true; return; }
-  const { data, error } = await db.from("owners").select("user_id").eq("user_id", session.user.id).maybeSingle();
-  if (error || !data) {
-    await db.auth.signOut();
-    $("login").hidden = false; $("panel").hidden = true;
-    $("loginMsg").textContent = error ? "Erro ao verificar permissão: " + error.message : "Acesso negado."; somErro();
-    return;
+  const negar = async (msg) => { await db.auth.signOut(); $("login").hidden = false; $("panel").hidden = true; $("loginMsg").textContent = msg; somErro(); };
+  lojaInfo = await window.resolverLoja(db);
+  LOJA = lojaInfo && lojaInfo.id && lojaInfo.active ? lojaInfo : null;
+  const any = await db.rpc("is_owner");
+  if (any.error || any.data !== true) { await negar(any.error ? "Erro ao verificar permissão: " + any.error.message : "Acesso negado."); return; }
+  if (LOJA) {
+    const mine = await db.rpc("is_store_owner", { p_loja: LOJA.id });
+    if (mine.error || mine.data !== true) { await negar(mine.error ? "Erro ao verificar permissão: " + mine.error.message : "Este e-mail não é dono desta loja."); return; }
   }
+  modoLimitado = !LOJA;
+  document.querySelectorAll("[data-tab]").forEach((x) => { x.style.display = modoLimitado && x.dataset.tab !== "dev" ? "none" : ""; });
   $("login").hidden = true; $("panel").hidden = false;
+  if (modoLimitado) { openTab("dev"); return; }
   try { openTab(localStorage.getItem("lojatab") || "cats"); } catch (e) { openTab("cats"); }
   await loadAll();
 }
@@ -119,10 +125,11 @@ function openTab(k) {
 document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { somToque(); openTab(b.dataset.tab); say(""); }));
 
 async function loadAll() {
+  if (!LOJA) return;
   const [c, p, s] = await Promise.all([
-    db.from("categories").select("*").order("position").order("created_at"),
-    db.from("products").select("*").order("position").order("created_at", { ascending: false }),
-    db.from("site_settings").select("*").eq("id", 1).maybeSingle(),
+    db.from("categories").select("*").eq("loja_id", LOJA.id).order("position").order("created_at"),
+    db.from("products").select("*").eq("loja_id", LOJA.id).order("position").order("created_at", { ascending: false }),
+    db.from("site_settings").select("*").eq("loja_id", LOJA.id).maybeSingle(),
   ]);
   const err = c.error || p.error || s.error;
   if (err) { say("Erro ao carregar: " + err.message); return; }
@@ -165,7 +172,7 @@ $("addForm").addEventListener("submit", async (e) => {
   const name = $("newName").value.trim();
   if (!name) return;
   say("");
-  const { error } = await db.from("categories").insert({ name, is_promo: $("newPromo").checked, position: cats.length });
+  const { error } = await db.from("categories").insert({ loja_id: LOJA.id, name, is_promo: $("newPromo").checked, position: cats.length });
   if (error) { say("Erro ao adicionar: " + error.message); return; }
   $("newName").value = ""; $("newPromo").checked = false;
   somAdicionado(); say("Categoria adicionada.", true);
@@ -208,7 +215,7 @@ async function rmFiles(urls) {
 async function up(file, keep) {
   if (!keep) file = await shrink(file);
   const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const path = Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + ext;
+  const path = LOJA.id + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + ext;
   const { error } = await db.storage.from("product-images").upload(path, file, { contentType: file.type });
   if (error) throw error;
   return db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
@@ -380,7 +387,7 @@ $("pf").addEventListener("submit", async (e) => {
       description: $("pdesc").value.trim() || null, image_urls: urls,
     };
     if (isNaN(row.price) || (row.old_price !== null && isNaN(row.old_price))) throw new Error("Preço inválido.");
-    const r = editing ? await db.from("products").update(row).eq("id", editing.id) : await db.from("products").insert({ ...row, position: 0 });
+    const r = editing ? await db.from("products").update(row).eq("id", editing.id) : await db.from("products").insert({ ...row, loja_id: LOJA.id, position: 0 });
     if (r.error) throw r.error;
     const gone = removed.slice(); resetForm(); await rmFiles(gone); somAdicionado(); say("Produto salvo.", true); await loadAll();
   } catch (x) { say("Erro: " + x.message); }
@@ -473,24 +480,23 @@ document.addEventListener("click", (e) => {
   if (!somNoClique && (e.composedPath ? e.composedPath() : []).some((n) => n.matches && n.matches("button, label.btn, label.ck"))) somToque();
 }, { passive: true });
 const somCancelado = () => som((c) => { tom(c, 0, 420, 140, 0.22, "triangle", 0.26); tom(c, 0.12, 260, 90, 0.2, "triangle", 0.18); });
-/* Toque de PEDIDO NOVO (som próprio, diferente de todos os outros do site): um arpejo ascendente de sino (sol, dó, mi, sol)
-   que termina numa nota longa e brilhante, e se repete uma vez mais baixinho para quem não ouviu da primeira.
-   Para mudar o volume, mexa no 0.3; para tocar só uma vez, apague a linha do "2º toque". */
+/* Toque de PEDIDO NOVO (só ele toca quando chega pedido; toca UMA vez só).
+   Três notas de sino de vidro subindo (mi, lá, dó#: acorde de Lá maior, som alegre e suave); a última fica soando e some devagar.
+   Para mudar o volume, mexa no 0.28 da linha "const go"; para mudar as notas, mexa nos números de frequência. */
 function beep() {
   try {
     const c = audioOn(); if (!c) return;
-    const sinoNota = (t0, f, dur, vol) => {
-      [[1, 1, dur], [2, 0.28, dur * 0.55], [3.01, 0.1, dur * 0.3]].forEach(([m, v, d]) => {
+    const nota = (t0, f, dur, vol) => {
+      [[1, 1, dur], [2, 0.22, dur * 0.6], [3, 0.06, dur * 0.3]].forEach(([m, v, d]) => {
         const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + t0;
         o.type = "sine"; o.frequency.value = f * m; o.connect(g); g.connect((c.saida || c.destination));
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(vol * v, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(vol * v, t + 0.01);
         g.gain.exponentialRampToValueAtTime(0.0001, t + d);
         o.start(t); o.stop(t + d + 0.03);
       });
     };
-    const toque = (t0, vol) => { [[0, 784, 0.22], [0.11, 1047, 0.22], [0.22, 1319, 0.24], [0.36, 1568, 0.95]].forEach(([dt, f, d]) => sinoNota(t0 + dt, f, d, vol)); };
-    const go = () => { toque(0, 0.3); toque(1.3, 0.18); /* 2º toque, mais baixo */ };
+    const go = () => { [[0, 659, 0.5], [0.16, 880, 0.5], [0.32, 1109, 1.6]].forEach(([dt, f, d]) => nota(dt, f, d, 0.28)); };
     if (c.state === "running") go(); else c.resume().then(go).catch(() => {});
   } catch (e) {}
 }
@@ -523,7 +529,8 @@ function notifyNew(list) {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = TITLE0; });
 window.addEventListener("focus", () => { document.title = TITLE0; });
 async function loadOrders(silent) {
-  const { data, error } = await db.from("orders").select("*").order("created_at", { ascending: false }).limit(300);
+  if (!LOJA) return;
+  const { data, error } = await db.from("orders").select("*").eq("loja_id", LOJA.id).order("created_at", { ascending: false }).limit(300);
   if (error) {
     if (silent) return;
     $("olist").textContent = "";
@@ -539,19 +546,19 @@ async function loadOrders(silent) {
   if (novos.length) notifyNew(novos);
 }
 setInterval(() => { if (!$("panel").hidden) loadOrders(true); }, 8000);
-let ofil = "todos"; /* filtro de status: todos | novo | atendido */
+let ofil = "novo"; /* filtro de status: novo | atendido (abre sempre em Novos) */
 function renderOrders() {
   const box = $("olist");
   box.textContent = "";
   const cont = (st) => orders.filter((o) => o.status === st).length, nn = cont("novo");
   document.querySelector('[data-tab="orders"]').textContent = nn ? "Pedidos (" + nn + ")" : "Pedidos";
   const chips = $("ochips"); chips.textContent = "";
-  [["todos", "Todos", orders.length], ["novo", "Novos", nn], ["atendido", "Em atendimento", cont("atendido")]].forEach(([k, t, n]) =>
+  [["novo", "Novos", nn], ["atendido", "Em atendimento", cont("atendido")]].forEach(([k, t, n]) =>
     chips.append(h("button", { type: "button", class: "chip" + (ofil === k ? " on" : ""), onclick: () => { ofil = k; renderOrders(); } }, t + " (" + n + ")")));
   const q = $("osearch").value.trim().toLowerCase();
-  const list = orders.filter((o) => (ofil === "todos" || o.status === ofil) && (!q || o.code.toLowerCase().includes(q) || o.customer_name.toLowerCase().includes(q)));
-  $("oinfo").textContent = q || ofil !== "todos" ? list.length + (list.length === 1 ? " pedido" : " pedidos") : "";
-  if (!list.length) { box.append(h("div", { class: "vazio" }, orders.length ? "Nenhum pedido encontrado." : "Nenhum pedido ainda. Quando um cliente finalizar a compra, ele aparece aqui.")); return; }
+  const list = orders.filter((o) => (q || o.status === ofil) && (!q || o.code.toLowerCase().includes(q) || o.customer_name.toLowerCase().includes(q)));
+  $("oinfo").textContent = q ? list.length + (list.length === 1 ? " pedido" : " pedidos") : "";
+  if (!list.length) { box.append(h("div", { class: "vazio" }, orders.length ? (q ? "Nenhum pedido encontrado." : ofil === "novo" ? "Nenhum pedido novo no momento." : "Nenhum pedido em atendimento.") : "Nenhum pedido ainda. Quando um cliente finalizar a compra, ele aparece aqui.")); return; }
   list.forEach((o) => {
     const open = openOrder === o.id;
     box.append(h("div", { class: "row" + (o.status === "cancelado" ? " off" : "") + (open ? " opn" : "") },
@@ -592,8 +599,6 @@ $("clogo").addEventListener("change", (e) => { const f = e.target.files[0]; if (
 $("cbanner").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) setPrev("pban", URL.createObjectURL(f), "Sem banner"); });
 function fillCfg() {
   $("cname").value = cfg.store_name || ""; $("cwa").value = cfg.whatsapp || ""; $("ccnpj").value = cfg.cnpj || "";
-  $("cdev").value = cfg.developer_name || ""; $("cdevwa").value = cfg.developer_whatsapp || "";
-  setPrev("plogo", cfg.logo_url, "Sem logo"); setPrev("pban", cfg.banner_url, "Sem banner");
   $("cabout").value = cfg.about_text || ""; $("caddr").value = cfg.address || ""; $("chours").value = cfg.hours || ""; $("cig").value = cfg.instagram || "";
 }
 $("cf").addEventListener("submit", async (e) => {
@@ -606,76 +611,104 @@ $("cf").addEventListener("submit", async (e) => {
       about_text: $("cabout").value.trim() || null, address: $("caddr").value.trim() || null,
       hours: $("chours").value.trim() || null, instagram: $("cig").value.trim() || null,
     };
-    const { error } = await db.from("site_settings").update(row).eq("id", 1);
+    const { error } = await db.from("site_settings").update(row).eq("loja_id", LOJA.id);
     if (error) throw error;
     somConcluido(); say("Configurações salvas.", true); await loadAll();
   } catch (x) { say("Erro: " + x.message); }
   $("cbtn").disabled = false;
 });
-/* Aparência (logo e banner) e rodapé "Desenvolvido por": ficam na aba Dev (só o desenvolvedor mexe), cada um com seu salvar */
-$("cfApar").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  say(""); $("cabtn").disabled = true;
-  try {
-    const row = {};
-    if ($("clogo").files[0]) row.logo_url = await up($("clogo").files[0], true);
-    if ($("cbanner").files[0]) row.banner_url = await up($("cbanner").files[0]);
-    if (!Object.keys(row).length) { say("Escolha uma logo ou um banner antes de salvar."); $("cabtn").disabled = false; return; }
-    const { error } = await db.from("site_settings").update(row).eq("id", 1);
-    if (error) throw error;
-    $("clogo").value = ""; $("cbanner").value = "";
-    somConcluido(); say("Logo e banner salvos.", true); await loadAll();
-  } catch (x) { say("Erro: " + x.message); }
-  $("cabtn").disabled = false;
-});
-$("cfRod").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  say(""); $("crbtn").disabled = true;
-  try {
-    const row = { developer_name: $("cdev").value.trim() || null, developer_whatsapp: $("cdevwa").value.replace(/\D/g, "") || null };
-    const { error } = await db.from("site_settings").update(row).eq("id", 1);
-    if (error) throw error;
-    somConcluido(); say("Rodapé salvo.", true); await loadAll();
-  } catch (x) { say("Erro: " + x.message); }
-  $("crbtn").disabled = false;
-});
-
 /* ============================================================
-   10. ÁREA DEV (aba "Dev" sempre visível; só funciona com a senha dev)
-   Criar/excluir donos e trocar senha SEM abrir o Supabase. A senha dev e a chave secreta ficam
-   dentro da função "admin-owners" no Supabase (arquivo funcao-dev-donos.ts, FORA da pasta do site).
+   10. CENTRAL DEV (aba "Dev"; só funciona com a senha dev)
+   Lojas, domínios, donos, identidade visual (logo, banner, entrada, rodapé) e senha dev.
+   Tudo passa pela função "bright-responder" do Supabase (arquivo funcao-dev-central.ts, FORA da pasta do site),
+   que confere a senha dev e usa a chave secreta. Nada secreto fica neste arquivo.
    ============================================================ */
-/* Endereço da função no Supabase: é o "slug" que aparece na URL da função (Edge Functions > a função > Settings), não o nome de exibição */
-const DEV_FN = SUPABASE_URL + "/functions/v1/bright-responder";
-let devPass = "", devOwners = [];
+/* Endereço da função no Supabase: é o "slug" que aparece na URL da função (Edge Functions > a função > Settings) */
+const DEV_FN = SUPABASE_URL + "/functions/v1/smart-action";
+const BUCKET = "product-images";
+let devPass = "", devStores = [], devSel = null, devOwners = [], devIdent = {}, storeEdit = null;
 async function devCall(action, extra) {
   let r;
   try {
     r = await fetch(DEV_FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY }, body: JSON.stringify({ action, password: devPass, ...(extra || {}) }) });
   } catch (e) { throw new Error("Sem conexão com a função dev. Confira a internet."); }
   let d = {}; try { d = await r.json(); } catch (e) {}
-  if (r.status === 404 && !d.error) throw new Error("A função dev ainda não foi publicada neste Supabase (nome: admin-owners).");
+  if (r.status === 404 && !d.error) throw new Error("A função da Central DEV ainda não foi publicada neste Supabase.");
   if (!r.ok) { const er = new Error(d.error || "Erro " + r.status); er.status = r.status; throw er; }
   return d;
 }
-/* Botão Voltar da área dev: volta para a aba anterior, com o clique normal (o mesmo dos produtos e do menu) */
-const devVoltar = () => btn("‹ Voltar", "sec", () => { somToque(); openTab(ultimaAba); say(""); }, "Voltar");
-async function devLoad() { devOwners = (await devCall("list")).owners || []; renderDev(); }
+/* Botão Voltar: volta para a aba anterior (some quando o painel está em modo limitado) */
+const devVoltar = () => (modoLimitado ? "" : btn("‹ Voltar", "sec", () => { somToque(); openTab(ultimaAba); say(""); }, "Voltar"));
+const devLoja = () => devStores.find((x) => x.id === devSel) || null;
+async function devLoadSel() {
+  devOwners = []; devIdent = {};
+  if (!devSel) return;
+  const [o, i] = await Promise.all([devCall("owners_list", { loja_id: devSel }), devCall("identity_get", { loja_id: devSel })]);
+  devOwners = o.owners || []; devIdent = i.identity || {};
+}
+async function devLoad() {
+  devStores = (await devCall("stores_list")).stores || [];
+  if (!devLoja()) devSel = (LOJA && devStores.find((x) => x.id === LOJA.id) ? LOJA.id : (devStores[0] && devStores[0].id)) || null;
+  await devLoadSel(); renderDev();
+}
+/* se mexeu na loja que o painel está mostrando, atualiza o painel (logo do topo, etc.) */
+async function devAtualizaPainel() { if (LOJA && devSel === LOJA.id) { try { await loadAll(); } catch (e) {} } }
 async function devRun(fn, okMsg, snd) {
   say("");
-  try { await fn(); await devLoad(); if (okMsg) { if (snd) snd(); say(okMsg, true); } }
-  catch (e) { if (e.status === 401) { devPass = ""; renderDev(); } say(e.message); }
+  try { await fn(); await devLoad(); await devAtualizaPainel(); if (okMsg) { if (snd) snd(); say(okMsg, true); } }
+  catch (e) { if (e.status === 401 || e.status === 429) { devPass = ""; renderDev(); } say(e.message); }
 }
-/* Logo da animação de entrada do site (troca pela aba Dev, sem mexer em arquivos).
-   Fica guardada na pasta "intro" das fotos; sem ela o site abre direto, sem animação de entrada. */
-const INTRO_BUCKET = "product-images", INTRO_DIR = "intro", INTRO_RE = /\.(png|jpe?g|webp)$/i;
-async function introFiles() {
-  const { data, error } = await db.storage.from(INTRO_BUCKET).list(INTRO_DIR, { limit: 100, sortBy: { column: "created_at", order: "desc" } });
+/* Envio de imagem pela Central: a função autoriza (URL assinada) e o navegador envia o arquivo direto ao Supabase */
+async function devEnviar(kind, file) {
+  const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const { path, token } = await devCall("upload_url", { loja_id: devSel, kind, ext });
+  const { error } = await db.storage.from(BUCKET).uploadToSignedUrl(path, token, file, { contentType: file.type, cacheControl: "31536000" });
   if (error) throw error;
-  return (data || []).filter((x) => INTRO_RE.test(x.name || ""));
+  return path;
 }
-const introUrl = (name) => db.storage.from(INTRO_BUCKET).getPublicUrl(INTRO_DIR + "/" + name).data.publicUrl;
-function introCard() {
+$("clogo").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) setPrev("plogo", URL.createObjectURL(f), "Sem logo"); });
+$("cbanner").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) setPrev("pban", URL.createObjectURL(f), "Sem banner"); });
+$("cfApar").addEventListener("submit", async (e) => {
+  e.preventDefault(); say("");
+  const fl = $("clogo").files[0], fb = $("cbanner").files[0];
+  if (!devSel) return;
+  if (!fl && !fb) { say("Escolha uma logo ou um banner antes de salvar."); return; }
+  $("cabtn").disabled = true;
+  try {
+    const body = { loja_id: devSel };
+    if (fl) body.logo_path = await devEnviar("logo", fl);
+    if (fb) body.banner_path = await devEnviar("banner", await shrink(fb));
+    await devCall("identity_set", body);
+    $("clogo").value = ""; $("cbanner").value = "";
+    await devLoadSel(); renderDev(); await devAtualizaPainel();
+    somConcluido(); say("Logo e banner salvos.", true);
+  } catch (x) { if (x.status === 401 || x.status === 429) { devPass = ""; renderDev(); } say("Erro: " + x.message); }
+  $("cabtn").disabled = false;
+});
+$("cfRod").addEventListener("submit", async (e) => {
+  e.preventDefault(); say(""); if (!devSel) return;
+  $("crbtn").disabled = true;
+  try {
+    await devCall("identity_set", { loja_id: devSel, developer_name: $("cdev").value.trim(), developer_whatsapp: $("cdevwa").value });
+    await devLoadSel(); renderDev(); await devAtualizaPainel();
+    somConcluido(); say("Rodapé salvo.", true);
+  } catch (x) { if (x.status === 401 || x.status === 429) { devPass = ""; renderDev(); } say("Erro: " + x.message); }
+  $("crbtn").disabled = false;
+});
+
+/* Logo da animação de entrada (pasta "<loja>/intro" do bucket de fotos; a loja antiga ainda pode ter a pasta "intro" na raiz) */
+const INTRO_RE = /\.(png|jpe?g|webp)$/i;
+async function introFiles(lojaId, legacy) {
+  const ls = async (dir) => {
+    const { data, error } = await db.storage.from(BUCKET).list(dir, { limit: 100, sortBy: { column: "created_at", order: "desc" } });
+    if (error) throw error;
+    return (data || []).filter((x) => INTRO_RE.test(x.name || "")).map((x) => dir + "/" + x.name);
+  };
+  const a = await ls(lojaId + "/intro");
+  return a.length || !legacy ? a : await ls("intro");
+}
+const introUrl = (path) => db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+function introCard(lojaId, legacy) {
   const prev = h("div", { class: "prev", style: "min-height:120px" }, "Carregando...");
   const file = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp", hidden: "" });
   let chosen = null;
@@ -684,15 +717,12 @@ function introCard() {
     if (!chosen) return;
     say(""); save.disabled = true;
     try {
-      const old = await introFiles();
-      const ext = (chosen.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
-      const { error } = await db.storage.from(INTRO_BUCKET).upload(INTRO_DIR + "/" + Date.now() + "." + ext, chosen, { contentType: chosen.type, cacheControl: "31536000" });
-      if (error) throw error;
-      if (old.length) await db.storage.from(INTRO_BUCKET).remove(old.map((x) => INTRO_DIR + "/" + x.name));
+      const path = await devEnviar("intro", chosen);
+      await devCall("intro_finish", { loja_id: lojaId, keep_path: path });
       chosen = null; file.value = "";
       somAdicionado(); say("Logo da entrada trocada. Abra o site em aba anônima para ver a animação.", true);
       await refresh();
-    } catch (e) { save.disabled = false; say("Erro: " + e.message); }
+    } catch (e) { save.disabled = false; if (e.status === 401 || e.status === 429) { devPass = ""; renderDev(); } say("Erro: " + e.message); }
   });
   save.disabled = true;
   const reset = btn("Remover logo da entrada", "sec del", () => {
@@ -700,15 +730,12 @@ function introCard() {
     askConfirm("Remover logo da entrada", "A logo da entrada será apagada e o site passará a abrir direto, sem animação de entrada.", "Remover", true).then(async (ok) => {
       if (!ok) return;
       somCancelado(); say("");
-      try {
-        const old = await introFiles();
-        if (old.length) { const { error } = await db.storage.from(INTRO_BUCKET).remove(old.map((x) => INTRO_DIR + "/" + x.name)); if (error) throw error; }
-        say("Logo da entrada removida.", true); await refresh();
-      } catch (e) { say("Erro: " + e.message); }
+      try { await devCall("intro_clear", { loja_id: lojaId }); say("Logo da entrada removida.", true); await refresh(); }
+      catch (e) { say("Erro: " + e.message); }
     });
   });
   const refresh = async () => {
-    try { const f = await introFiles(); show(f[0] ? introUrl(f[0].name) : ""); reset.disabled = !f.length; }
+    try { const f = await introFiles(lojaId, legacy); show(f[0] ? introUrl(f[0]) : ""); reset.disabled = !f.length; }
     catch (e) { show(""); reset.disabled = true; }
   };
   file.addEventListener("change", () => {
@@ -719,24 +746,86 @@ function introCard() {
   refresh();
   return h("div", { class: "add" },
     h("label", { style: "margin-top:0" }, "Logo da animação de entrada"),
-    h("p", { class: "hint" }, "PNG com fundo transparente e letras claras (a tela de entrada é preta), até 2 MB. A troca vale para todos os visitantes."),
+    h("p", { class: "hint" }, "PNG com fundo transparente e letras claras (a tela de entrada é preta), até 2 MB. A troca vale para todos os visitantes desta loja."),
     prev, file,
     h("div", { style: "display:flex;gap:10px;flex-wrap:wrap;margin-top:12px" }, btn("Escolher imagem", "sec", () => { somToque(); file.click(); }), save, reset));
 }
-/* Ícones e cabeçalhos dos blocos da aba Dev */
+
+/* Ícones e cabeçalhos dos blocos da Central DEV */
 const DVI = {
   users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.5a3 3 0 0 1 0 5.5M18 14.5c2 .7 3.2 2.6 3.2 5.5"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   code: '<path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/>',
   play: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/>',
+  store: '<path d="M4 9l1.5-5h13L20 9"/><path d="M5 9v11h14V9"/><path d="M10 20v-6h4v6"/>',
+  key: '<circle cx="8" cy="15" r="3.6"/><path d="M10.6 12.4L20 3m-4 4l3 3m-6-0.5l2 2"/>',
 };
 const dvIc = (k) => { const s = h("span", { class: "dvi", "aria-hidden": "true" }); s.innerHTML = '<svg viewBox="0 0 24 24">' + DVI[k] + "</svg>"; return s; };
 const dvHead = (k, t, sub) => h("div", { class: "dvh" }, dvIc(k), h("div", {}, h("h2", {}, t), h("p", {}, sub)));
+
+/* Lojas: cadastro, domínios, e-mail do proprietário e status (ativa/suspensa) */
+function storesCard() {
+  const ed = storeEdit ? devStores.find((x) => x.id === storeEdit) : null;
+  const nm = h("input", { type: "text", id: "stname", placeholder: "Nome da loja", required: "", autocomplete: "off", value: ed ? ed.name : "" });
+  const dm = h("textarea", { id: "stdom", rows: "2", placeholder: "minhaloja.com.br\nwww.minhaloja.com.br", autocomplete: "off" }); dm.value = ed ? ed.domains.join("\n") : "";
+  const em = h("input", { type: "email", id: "stmail", placeholder: "E-mail do proprietário", required: "", autocomplete: "off", value: ed ? (ed.owner_email || "") : "" });
+  const pw = h("input", { type: "text", id: "stpass", placeholder: "Senha inicial (só se esse e-mail ainda não tem acesso)", autocomplete: "off" });
+  const stt = h("select", { id: "ststatus" }, h("option", { value: "1" }, "Ativa"), h("option", { value: "0" }, "Suspensa")); stt.value = ed && !ed.active ? "0" : "1";
+  const form = h("form", { class: "dvadd", onsubmit: (e) => {
+    e.preventDefault();
+    const dominios = dm.value.split(/[\n,;\s]+/).filter(Boolean);
+    devRun(async () => {
+      const r = await devCall("store_save", { id: storeEdit || undefined, name: nm.value.trim(), domains: dominios, owner_email: em.value.trim(), ownerPassword: pw.value, active: stt.value === "1" });
+      if (!storeEdit && r.id) devSel = r.id;
+      storeEdit = null;
+    }, ed ? "Loja atualizada." : "Loja cadastrada.", somAdicionado);
+  } },
+    h("label", { for: "stname", style: "margin-top:0" }, ed ? "Editar loja" : "Cadastrar loja"), nm,
+    h("label", { for: "stdom" }, "Domínios", h("small", { class: "fhint" }, "Um por linha. O site abre esta loja pelo domínio.")), dm,
+    h("label", { for: "stmail" }, "E-mail do proprietário"), em,
+    h("label", { for: "stpass" }, "Senha inicial do proprietário", h("small", { class: "fhint" }, "Mínimo 8 caracteres. Deixe em branco se o e-mail já tem acesso.")), pw,
+    h("label", { for: "ststatus" }, "Status"), stt,
+    h("div", { style: "display:flex;gap:10px;flex-wrap:wrap;margin-top:12px" },
+      h("button", { class: "btn", type: "submit", style: "flex:1" }, ed ? "Salvar alterações" : "Cadastrar loja"),
+      ed ? btn("Cancelar", "sec", () => { somToque(); storeEdit = null; renderDev(); say(""); }) : ""));
+  const lista = h("div", { class: "dvlist" });
+  if (!devStores.length) lista.append(h("p", { class: "sub", style: "margin:0" }, "Nenhuma loja cadastrada ainda."));
+  devStores.forEach((x) => lista.append(h("div", { class: "row" + (x.id === devSel ? " sel" : "") },
+    h("div", { class: "l" }, h("span", { class: "av", "aria-hidden": "true" }, (x.name.trim()[0] || "?").toUpperCase()),
+      h("div", { class: "nm" }, h("b", {}, x.name),
+        x.domains.length ? h("span", { class: "doms" }, x.domains.map((d) => h("span", { class: "dom" }, d, h("button", { type: "button", class: "domx", "aria-label": "Remover domínio " + d, title: "Remover domínio", onclick: () => (somCancelarClique(), askConfirm("Remover domínio", 'Remover "' + d + '" da loja "' + x.name + '"? Esse endereço deixa de abrir a loja.', "Remover", true).then((ok) => { if (ok) { somCancelado(); devRun(() => devCall("domain_remove", { id: x.id, domain: d }), "Domínio removido."); } })) }, "×")))) : h("span", { class: "cnt" }, "Sem domínio"),
+        h("span", { class: "cnt" }, x.owner_email || "Sem e-mail de proprietário")),
+      h("span", { class: "tag " + (x.active ? "okk" : "susp") }, x.active ? "Ativa" : "Suspensa")),
+    h("div", { class: "r" },
+      x.id === devSel ? h("span", { class: "tag" }, "Em gerenciamento") : btn("Gerenciar", "sec", async () => { somToque(); say(""); try { devSel = x.id; await devLoadSel(); renderDev(); } catch (er) { say(er.message); } }),
+      btn("Editar", "sec", () => { somToque(); storeEdit = x.id; renderDev(); say(""); const el = document.getElementById("stname"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }),
+      x.active
+        ? btn("Suspender", "sec del", () => (somCancelarClique(), askConfirm("Suspender loja", 'Suspender "' + x.name + '"? O site dela deixa de abrir para os clientes e o painel do dono fica bloqueado até você reativar.', "Suspender", true).then((ok) => { if (ok) { somCancelado(); devRun(() => devCall("store_status", { id: x.id, active: false }), 'Loja "' + x.name + '" suspensa.'); } })))
+        : btn("Reativar", "sec", () => { somToque(); devRun(() => devCall("store_status", { id: x.id, active: true }), 'Loja "' + x.name + '" reativada.', somConcluido); }),
+      x.legacy_assets ? "" : btn("Excluir loja", "sec del", () => (somCancelarClique(), askText("Excluir loja", 'Isso apaga a loja "' + x.name + '" com categorias, produtos, pedidos, configurações e fotos, e não dá para desfazer. Digite o nome da loja para confirmar:', "").then((nome) => { if (nome && nome.trim()) devRun(async () => { await devCall("store_delete", { id: x.id, confirm_name: nome }); if (devSel === x.id) devSel = null; storeEdit = null; }, 'Loja "' + x.name + '" excluída.', somCancelado); })))))));
+  return [form, lista];
+}
+/* Senha DEV: troca dentro da Central, salva em hash no Supabase (nunca no código) */
+function senhaDevCard() {
+  const a = h("input", { type: "password", id: "devnova", minlength: "8", placeholder: "Nova senha DEV (mínimo 8 caracteres)", required: "", autocomplete: "new-password" });
+  const b = h("input", { type: "password", id: "devnova2", minlength: "8", placeholder: "Repita a nova senha", required: "", autocomplete: "new-password" });
+  return h("form", { class: "dvadd", onsubmit: async (e) => {
+    e.preventDefault(); say("");
+    if (a.value.length < 8) { say("A senha DEV precisa ter pelo menos 8 caracteres."); return; }
+    if (a.value !== b.value) { say("As duas senhas não são iguais."); return; }
+    try { await devCall("dev_password", { newPassword: a.value }); devPass = a.value; a.value = ""; b.value = ""; somChave(); say("Senha DEV salva. Use a nova senha no próximo acesso.", true); }
+    catch (x) { if (x.status === 401 || x.status === 429) { devPass = ""; renderDev(); } say(x.message); }
+  } },
+    h("label", { for: "devnova", style: "margin-top:0" }, "Nova senha DEV"), a,
+    h("label", { for: "devnova2" }, "Confirmar nova senha"), b,
+    h("button", { class: "btn", type: "submit", style: "margin-top:12px;width:100%" }, "Salvar senha DEV"));
+}
 function renderDev() {
   const box = $("dev");
   box.textContent = "";
-  $("cfApar").hidden = !devPass; $("cfRod").hidden = !devPass; /* logo, banner e rodapé só aparecem depois da senha dev */
-  if (!devPass) {
+  const loja = devLoja(), logada = !!devPass;
+  $("cfApar").hidden = !logada || !loja; $("cfRod").hidden = !logada || !loja; /* logo, banner e rodapé só aparecem depois da senha dev */
+  if (!logada) {
     const pw = h("input", { type: "password", id: "devpw", autocomplete: "off", placeholder: "Senha dev", "aria-label": "Senha dev" });
     box.append(h("div", { class: "dvlogin" },
       h("div", { style: "margin-bottom:14px" }, devVoltar()),
@@ -744,38 +833,53 @@ function renderDev() {
         e.preventDefault();
         say(""); devPass = pw.value;
         try { await devLoad(); somDevEntrar(); } catch (x) { devPass = ""; renderDev(); say(x.message); }
-      } }, dvHead("lock", "Área do desenvolvedor", "Acesso restrito. Digite a senha dev para continuar."),
+      } }, dvHead("lock", "Central DEV", "Acesso restrito. Digite a senha dev para continuar."),
         h("label", { for: "devpw", style: "margin-top:4px" }, "Senha dev"), pw,
         h("button", { class: "btn", type: "submit", style: "margin-top:14px;width:100%" }, "Entrar"))));
     return;
   }
-  const em = h("input", { type: "email", id: "devemail", placeholder: "E-mail do novo dono", required: "", autocomplete: "off" });
-  const sn = h("input", { type: "text", id: "devsenha", placeholder: "Senha do novo dono (mínimo 8 caracteres)", minlength: "8", required: "", autocomplete: "off" });
+  /* identidade visual e rodapé da loja em gerenciamento */
+  $("cfApar").querySelector("h2").textContent = "Identidade visual" + (loja ? " — " + loja.name : "");
+  $("cfRod").querySelector("h2").textContent = "Rodapé" + (loja ? " — " + loja.name : "");
+  setPrev("plogo", devIdent.logo_url, "Sem logo"); setPrev("pban", devIdent.banner_url, "Sem banner");
+  $("cdev").value = devIdent.developer_name || ""; $("cdevwa").value = devIdent.developer_whatsapp || "";
   /* barra do topo */
   box.append(h("div", { class: "dvbar" },
     dvIc("code"),
-    h("div", { class: "dvt" }, h("h2", {}, "Área do desenvolvedor"), h("p", {}, "Donos, logo, banner, entrada e rodapé desta loja.")),
-    h("div", { class: "dvb" }, devVoltar(), btn("Sair da área dev", "sec", () => { somSair(); devPass = ""; devOwners = []; renderDev(); say(""); }))));
-  /* donos */
-  const lista = h("div", { class: "dvlist" });
-  if (!devOwners.length) lista.append(h("p", { class: "sub", style: "margin:0" }, "Nenhum dono cadastrado."));
-  devOwners.forEach((o) => lista.append(h("div", { class: "row" },
-    h("div", { class: "l" }, h("span", { class: "av", "aria-hidden": "true" }, ((o.email || "?").trim()[0] || "?").toUpperCase()),
-      h("div", { class: "nm" }, h("b", {}, o.email || "(sem e-mail)"),
-        h("span", { class: "cnt" }, o.last_sign_in_at ? "Último acesso: " + fmtDate(o.last_sign_in_at) : "Ainda não entrou")),
-      h("span", { class: "tag " + (o.last_sign_in_at ? "okk" : "aguarda") }, o.last_sign_in_at ? "Já entrou" : "Aguardando")),
-    h("div", { class: "r" },
-      btn("Nova senha", "sec", () => (somToque(), askText("Nova senha", "Nova senha para " + o.email + " (mínimo 8 caracteres)", "").then((p) => { if (p && p.trim()) devRun(() => devCall("password", { user_id: o.user_id, ownerPassword: p.trim() }), "Senha trocada.", somChave); }))),
-      btn("Excluir", "sec del", () => (somCancelarClique(), askConfirm("Excluir acesso", 'Excluir o acesso de "' + o.email + '"? Esse e-mail não poderá mais entrar no painel.', "Excluir", true).then((ok) => { if (ok) { somCancelado(); devRun(() => devCall("remove", { user_id: o.user_id }), "Acesso excluído."); } })))))));
-  box.append(h("section", { class: "dvs dv-owners" },
-    dvHead("users", "Donos desta loja", devOwners.length ? devOwners.length + (devOwners.length === 1 ? " pessoa pode" : " pessoas podem") + " entrar no painel." : "Quem pode entrar no painel desta loja."),
-    h("form", { class: "dvadd", onsubmit: (e) => {
-      e.preventDefault();
-      devRun(async () => { await devCall("add", { email: em.value.trim(), ownerPassword: sn.value }); em.value = ""; sn.value = ""; }, "Dono adicionado. Passe o e-mail e a senha para ele.", somAdicionado);
-    } }, h("label", { for: "devemail", style: "margin-top:0" }, "Adicionar dono"), em, sn, h("button", { class: "btn", type: "submit", style: "margin-top:12px;width:100%" }, "Adicionar dono")),
-    lista));
-  /* entrada do site */
-  box.append(h("section", { class: "dvs dv-intro" }, dvHead("play", "Entrada do site", "Animação da logo que aparece ao abrir a loja."), introCard()));
+    h("div", { class: "dvt" }, h("h2", {}, "Central DEV"), h("p", {}, "Lojas, domínios, proprietários, identidade visual e senha de acesso.")),
+    h("div", { class: "dvb" }, devVoltar(), btn("Sair da área dev", "sec", () => { somSair(); devPass = ""; devOwners = []; devStores = []; renderDev(); say(""); })),
+    modoLimitado ? h("p", { class: "dvwarn" }, lojaInfo && lojaInfo.erro ? "Não consegui identificar a loja deste endereço (" + lojaInfo.erro + "). Só a Central DEV está liberada." : lojaInfo && lojaInfo.id ? 'A loja "' + lojaInfo.name + '" está suspensa. Só a Central DEV está liberada; reative a loja abaixo para voltar a usar o painel.' : "Este endereço (" + location.hostname + ") ainda não está cadastrado em nenhuma loja. Cadastre o domínio abaixo, em Lojas, e recarregue a página.") : ""));
+  /* lojas */
+  const [stForm, stLista] = storesCard();
+  box.append(h("section", { class: "dvs dv-stores" },
+    dvHead("store", "Lojas", devStores.length + (devStores.length === 1 ? " loja cadastrada." : " lojas cadastradas.")),
+    stForm, stLista));
+  /* donos da loja em gerenciamento */
+  if (loja) {
+    const em = h("input", { type: "email", id: "devemail", placeholder: "E-mail do dono", required: "", autocomplete: "off" });
+    const sn = h("input", { type: "text", id: "devsenha", placeholder: "Senha (só se o e-mail ainda não tem acesso; mínimo 8)", autocomplete: "off" });
+    const lista = h("div", { class: "dvlist" });
+    if (!devOwners.length) lista.append(h("p", { class: "sub", style: "margin:0" }, "Nenhum dono cadastrado."));
+    devOwners.forEach((o) => lista.append(h("div", { class: "row" },
+      h("div", { class: "l" }, h("span", { class: "av", "aria-hidden": "true" }, ((o.email || "?").trim()[0] || "?").toUpperCase()),
+        h("div", { class: "nm" }, h("b", {}, o.email || "(sem e-mail)"),
+          h("span", { class: "cnt" }, o.last_sign_in_at ? "Último acesso: " + fmtDate(o.last_sign_in_at) : "Ainda não entrou")),
+        h("span", { class: "tag " + (o.last_sign_in_at ? "okk" : "aguarda") }, o.last_sign_in_at ? "Já entrou" : "Aguardando")),
+      h("div", { class: "r" },
+        btn("Nova senha", "sec", () => (somToque(), askText("Nova senha", "Nova senha para " + o.email + " (mínimo 8 caracteres)", "").then((p) => { if (p && p.trim()) devRun(() => devCall("owner_password", { user_id: o.user_id, ownerPassword: p.trim() }), "Senha trocada.", somChave); }))),
+        btn("Excluir", "sec del", () => (somCancelarClique(), askConfirm("Excluir acesso", 'Excluir o acesso de "' + o.email + '" a esta loja? Se ele não for dono de outra loja, o e-mail deixa de entrar no painel.', "Excluir", true).then((ok) => { if (ok) { somCancelado(); devRun(() => devCall("owner_remove", { loja_id: devSel, user_id: o.user_id }), "Acesso excluído."); } })))))));
+    box.append(h("section", { class: "dvs dv-owners" },
+      dvHead("users", "Acessos ao painel — " + loja.name, devOwners.length ? devOwners.length + (devOwners.length === 1 ? " pessoa pode" : " pessoas podem") + " entrar no painel desta loja." : "Quem pode entrar no painel desta loja."),
+      h("form", { class: "dvadd", onsubmit: (e) => {
+        e.preventDefault();
+        devRun(async () => { await devCall("owner_add", { loja_id: devSel, email: em.value.trim(), ownerPassword: sn.value }); em.value = ""; sn.value = ""; }, "Dono adicionado.", somAdicionado);
+      } }, h("label", { for: "devemail", style: "margin-top:0" }, "Adicionar dono"), em, sn, h("button", { class: "btn", type: "submit", style: "margin-top:12px;width:100%" }, "Adicionar dono")),
+      lista));
+    /* logo de entrada da loja em gerenciamento */
+    box.append(h("section", { class: "dvs dv-intro" }, dvHead("play", "Logo de entrada — " + loja.name, "Animação da logo que aparece ao abrir a loja. Controle exclusivo da Central DEV."), introCard(loja.id, loja.legacy_assets)));
+  }
+  /* senha DEV */
+  box.append(h("section", { class: "dvs dv-senha" }, dvHead("key", "Senha DEV", "Troque a senha de acesso a esta Central."), senhaDevCard()));
 }
 
 /* ============================================================
