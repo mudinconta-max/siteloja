@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex, nofollow">
+<script>var t="light";try{t=localStorage.getItem("lojatheme")==="dark"?"dark":"light"}catch(e){}document.documentElement.dataset.theme=t</script>
+<title>Painel do dono</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css?v=57">
+</head>
+<body>
+<header class="hd hd-fix">
+  <a class="lg" id="logo" href="index.html"><b>PAINEL</b><i>DO DONO</i></a>
+  <div class="ic"><button class="tg" id="theme" type="button" aria-label="Alternar entre modo claro e escuro"></button></div>
+</header>
+<main class="wrap">
+  <section id="login">
+    <h1>Acesso do dono</h1>
+    <p class="sub">Entre com o e-mail e a senha do dono da loja.</p>
+    <form id="loginForm">
+      <label for="email">E-mail</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="senha">Senha</label>
+      <div class="pw">
+        <input id="senha" type="password" autocomplete="current-password" required>
+        <button type="button" id="verSenha" aria-label="Mostrar senha" aria-pressed="false"></button>
+      </div>
+      <div class="msg err" id="loginMsg" role="alert"></div>
+      <button class="btn" id="loginBtn" type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <section id="panel" hidden>
+    <div class="pk">
+    <div class="top"><h1>Painel do dono</h1><button class="btn sec" id="logout" type="button">Sair</button></div>
+    <div class="tabs">
+      <button class="btn sec on" type="button" data-tab="cats">Categorias</button>
+      <button class="btn sec" type="button" data-tab="prods">Produtos</button>
+      <button class="btn sec" type="button" data-tab="orders">Pedidos</button>
+      <button class="btn sec" type="button" data-tab="cfg">Configurações</button>
+      <button class="btn sec" type="button" data-tab="dev" id="tabDev">Central DEV</button>
+    </div>
+    </div>
+    <div class="msg" id="msg" role="status"></div>
+
+    <div id="tab-cats">
+      <div class="cols">
+      <aside class="side">
+      <form class="add" id="addForm">
+        <label for="newName" style="margin-top:0">Nova categoria</label>
+        <input id="newName" type="text" maxlength="60" placeholder="Ex.: Conjuntos" required>
+        <label class="ck" style="margin:12px 0"><input id="newPromo" type="checkbox"> É promoção</label>
+        <button class="btn" type="submit">Adicionar</button>
+      </form>
+      </aside>
+      <div class="main2">
+        <p class="sub">A ordem abaixo é a ordem na loja. Use as setas para mudar.</p>
+        <div id="list"></div>
+      </div>
+      </div>
+    </div>
+
+    <div id="tab-prods" hidden>
+      <div class="cols">
+      <aside class="side">
+      <button class="btn pnew" id="pnew" type="button" aria-expanded="false">＋  Novo produto</button>
+      <form class="add" id="pf">
+        <h2 class="fh" id="pfh">Novo produto</h2>
+        <label for="pcat" style="margin-top:0">Categoria</label>
+        <select id="pcat" required></select>
+        <label for="pname">Nome</label>
+        <input id="pname" type="text" maxlength="120" required>
+        <label for="pprice">Preço (ex.: 85,00)</label>
+        <input id="pprice" type="text" inputmode="decimal" required>
+        <label for="pold">Preço antigo, riscado (opcional)</label>
+        <input id="pold" type="text" inputmode="decimal">
+        <label>Peças e tamanhos</label>
+        <p class="sub" style="margin:0 0 8px">Produto simples: uma peça só. Kit: uma peça para cada item (camisa, calça, tênis...), cada uma com seus tamanhos.</p>
+        <div id="pparts"></div>
+        <button class="btn sec" id="paddpart" type="button">+ Adicionar peça</button>
+        <label for="pdesc">Descrição (opcional)</label>
+        <textarea id="pdesc" rows="3"></textarea>
+        <label for="pfiles">Fotos do produto (a primeira é a principal)</label>
+        <input id="pfiles" type="file" accept="image/*" multiple hidden>
+        <div class="photos" id="pphotos" aria-label="Fotos atuais do produto"></div>
+        <div style="margin-top:16px;display:flex;gap:10px">
+          <button class="btn" id="pbtn" type="submit">Adicionar produto</button>
+          <button class="btn sec" id="pcancel" type="button" hidden>Cancelar edição</button>
+        </div>
+      </form>
+      </aside>
+      <div class="main2">
+        <div class="psb">
+          <div class="sbx"><span class="si" aria-hidden="true"></span><input id="psearch" type="text" placeholder="Buscar produto ou categoria (ex.: bermudas, kit Natal)" autocomplete="off" aria-label="Buscar produto ou categoria"><button type="button" id="psclear" class="psx" aria-label="Limpar busca" hidden>×</button></div>
+          <div class="pschips" id="pschips"></div>
+          <div class="cnt" id="psinfo" role="status"></div>
+        </div>
+        <div id="plist"></div>
+      </div>
+      </div>
+    </div>
+
+    <div id="tab-orders" hidden>
+      <div class="psb ops">
+        <div class="sbx"><span class="si" aria-hidden="true"></span><input id="osearch" type="text" placeholder="Buscar pedido (código ou nome do cliente)" autocomplete="off" aria-label="Buscar pedido"></div>
+        <div class="pschips" id="ochips"></div>
+        <div class="cnt" id="oinfo" role="status"></div>
+      </div>
+      <div id="olist"></div>
+    </div>
+
+    <div id="tab-cfg" hidden>
+      <form id="cf">
+        <section class="dvs">
+          <div class="dvh"><span class="dvi" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9l1.5-5h13L20 9"/><path d="M5 9v11h14V9"/><path d="M10 20v-6h4v6"/></svg></span><div><h2>Dados da loja</h2><p>Nome, WhatsApp de vendas e CNPJ.</p></div></div>
+          <label for="cname">Nome da loja</label>
+          <input id="cname" type="text">
+          <label for="cwa">WhatsApp da loja<small class="fhint">Com DDD, só números. Ex.: 5584999999999</small></label>
+          <input id="cwa" type="text" inputmode="numeric">
+          <label for="ccnpj">CNPJ</label>
+          <input id="ccnpj" type="text">
+        </section>
+        <section class="dvs">
+          <div class="dvh"><span class="dvi" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.400"/></svg></span><div><h2>Página Contato</h2><p>Endereço, Instagram e horário de atendimento.</p></div></div>
+          <label for="caddr">Endereço<small class="fhint">Abre no Google Maps</small></label>
+          <input id="caddr" type="text">
+          <label for="cig">Instagram<small class="fhint">Ex.: @seuinstagram</small></label>
+          <input id="cig" type="text">
+          <label for="chours">Horário de atendimento</label>
+          <input id="chours" type="text" placeholder="Ex.: Seg a Sáb, 9h às 18h">
+        </section>
+        <section class="dvs cf-sobre">
+          <div class="dvh"><span class="dvi" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.800v.1"/></svg></span><div><h2>Página Sobre</h2><p>O texto que os clientes leem na página Sobre.</p></div></div>
+          <label for="cabout">Texto<small class="fhint">Separe os parágrafos com uma linha em branco</small></label>
+          <textarea id="cabout" rows="6"></textarea>
+        </section>
+        <button class="btn" id="cbtn" type="submit">Salvar configurações</button>
+      </form>
+    </div>
+
+    <div id="tab-dev" hidden>
+      <div id="dev"></div>
+      <form id="cfApar" class="dvs" hidden>
+        <div class="dvh"><span class="dvi" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></span><div><h2>Identidade visual</h2><p>Logo do topo e banner da página inicial. Controle exclusivo da Central DEV.</p></div></div>
+        <section class="card">
+          <p class="hint">Logo: PNG com fundo transparente e letras claras (o topo da loja é preto). Banner: imagem larga, de preferência 1920 x 600.</p>
+          <div class="up2">
+            <div class="upb"><b>Logo</b><div class="prev" id="plogo">Sem logo</div><label class="btn sec" for="clogo">Escolher logo</label><input id="clogo" type="file" accept="image/png,image/jpeg,image/webp" hidden></div>
+            <div class="upb"><b>Banner</b><div class="prev ban" id="pban">Sem banner</div><label class="btn sec" for="cbanner">Escolher banner</label><input id="cbanner" type="file" accept="image/png,image/jpeg,image/webp" hidden></div>
+          </div>
+        <button class="btn" id="cabtn" type="submit">Salvar logo e banner</button>
+        </section>
+      </form>
+      <form id="cfRod" class="dvs" hidden>
+        <div class="dvh"><span class="dvi" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 15h18M7 18.2h4"/></svg></span><div><h2>Rodapé</h2><p>Nome e WhatsApp do "Desenvolvido por".</p></div></div>
+        <section class="card">
+          <label for="cdev">Nome</label>
+          <input id="cdev" type="text">
+          <label for="cdevwa">WhatsApp (só números)</label>
+          <input id="cdevwa" type="text" inputmode="numeric">
+        <button class="btn" id="crbtn" type="submit">Salvar rodapé</button>
+        </section>
+      </form>
+    </div>
+  <nav class="bnav" id="bnav" aria-label="Menu do painel"><button type="button" data-tab="cats" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Categorias</span></button><button type="button" data-tab="prods"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg><span>Produtos</span></button><button type="button" data-tab="orders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span>Pedidos</span><em hidden></em></button><button type="button" data-tab="cfg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></svg><span>Config.</span></button><button type="button" data-tab="dev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg><span>Dev</span></button></nav>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js?v=17" charset="utf-8"></script>
+<script src="dialog.js?v=17" charset="utf-8"></script>
+<script src="loja-id.js?v=1" charset="utf-8"></script>
+<script>if(typeof supabase==='undefined'||typeof SUPABASE_URL==='undefined'){document.body.insertAdjacentHTML('afterbegin','<p style="padding:20px;color:#b00020">Erro: não carreguei a biblioteca do Supabase ou o config.js. Confira se todos os arquivos estão na mesma pasta e se há internet.</p>')}</script>
+<script src="arrastar.js?v=1" charset="utf-8"></script>
+<script src="admin.js?v=52" charset="utf-8"></script>
+</body>
+</html>
